@@ -1,3 +1,50 @@
-# Mi Ganado
+# Mi Ganado · Gestión ganadera PWA (offline-first)
 
-Gestión ganadera PWA offline-first. El desarrollo va por fases en ramas y PR.
+App web instalable (Android e iOS desde el navegador) para llevar el registro del ganado:
+animales, nacimientos, salud, peso por fotos, gastos y control reproductivo.
+Funciona sin internet y sube los datos a Supabase cuando vuelve la señal.
+
+## Estado
+
+- [x] **Fase 1:** base del proyecto, PWA, `schema.sql`, base local (Dexie) con cola de sync, utilidades de fotos/EXIF/kg-lb
+- [ ] Fase 2: navegación de 4 pestañas, ganado, ficha e Inicio
+- [ ] Fase 3: Salud y cuidados + semáforo de alertas
+- [ ] Fase 4: Peso IA, gráficas, Excel y panel de sync
+- [ ] Fase 5: pruebas y `DEPLOY.md`
+
+## Arquitectura de carpetas
+
+```
+supabase/schema.sql          Tablas, RLS y bucket de fotos (pegar en el SQL Editor)
+src/app/                     Rutas (App Router)
+  layout.tsx                 Fuente legible, PWA y proveedor de sync
+  manifest.ts                Manifiesto de instalación
+  sw.ts                      Service worker (Serwist): la app abre sin internet
+  serwist/[path]/route.ts    Genera /serwist/sw.js en el build
+  ~offline/                  Pantalla de respaldo sin conexión
+src/components/              Componentes de interfaz (sync-provider, sync-indicator…)
+src/lib/db/                  Dexie (IndexedDB), tipos y repositorio con cola de sync
+src/lib/sync/                Motor de sincronización y cliente de Supabase
+src/lib/images/              Compresión diferenciada y lectura EXIF
+src/lib/units/               Conversión kg ⇄ lb (la BD solo guarda kg)
+src/lib/dates/               Fechas locales, edad y botones rápidos de próximo control
+tests/                       Pruebas con Vitest
+```
+
+### Cómo fluye un registro
+
+1. La pantalla llama a `saveRecord()` → se guarda en IndexedDB y entra a `sync_queue`.
+2. Las fotos se guardan como `Blob` en la tabla `photos`; la fila apunta a `local:<id>`.
+3. Con señal, `runSync()` sube primero las fotos a Storage, reemplaza `local:<id>` por la ruta real y luego hace `upsert` de la fila.
+4. Si se corta la red, la corrida se detiene y lo pendiente espera a la siguiente.
+
+## Comandos
+
+```bash
+npm install
+cp .env.example .env.local   # poner URL y anon key de Supabase
+npm run dev                  # desarrollo
+npm run build && npm start   # producción (el service worker solo se activa aquí)
+npm test                     # pruebas
+npm run typecheck
+```
