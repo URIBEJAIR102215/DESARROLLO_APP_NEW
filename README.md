@@ -8,7 +8,7 @@ Funciona sin internet y sube los datos a Supabase cuando vuelve la señal.
 
 - [x] **Fase 1:** base del proyecto, PWA, `schema.sql`, base local (Dexie) con cola de sync, utilidades de fotos/EXIF/kg-lb
 - [x] **Fase 2:** navegación de 4 pestañas, ganado (nacimiento + inventario), ficha, bajas, Inicio con semáforo, calendario y búsqueda por foto
-- [ ] Fase 3: Salud y cuidados + semáforo de alertas
+- [x] **Fase 3:** Salud y cuidados (individual o en grupo), próximo control con botones rápidos, retiro, gasto automático y alerta en 1 toque
 - [ ] Fase 4: Peso IA, gráficas, Excel y panel de sync
 - [ ] Fase 5: pruebas y `DEPLOY.md`
 
@@ -51,6 +51,15 @@ tests/                       Pruebas con Vitest
 8. El indicador de arriba muestra cuántos registros faltan por subir. Para respaldar en la nube: tócalo, entra con tu correo
    (código de 6 números) y se sube todo. En Supabase, en *Authentication > Email Templates > Magic Link*, agrega `{{ .Token }}`
    a la plantilla para que el correo traiga el código.
+
+## Cómo probar la Fase 3
+
+1. Con al menos 2 vacas registradas, ve a **Salud > En grupo**, elige las dos (o "Elegir los N").
+2. **Desparasitación**, producto, botón **30 días**. En "Más datos" pon retiro de leche y costo por animal. Guarda.
+3. En **Inicio** el semáforo las muestra en verde. En la ficha de cada vaca aparece el retiro activo y el gasto de salud.
+4. Registra una vacuna con fecha pasada y próximo control = hoy: aparece en **rojo**. Tócala: Salud abre con ese animal y
+   "Vacunación" ya elegidos. Guarda el nuevo control y la alerta roja pasa a verde.
+5. En Salud, busca un nombre que no existe: el botón **Registrar "nombre"** lo crea sin salir del formulario.
 
 ## Comandos
 

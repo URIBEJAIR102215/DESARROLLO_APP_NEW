@@ -1,7 +1,8 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { HeartPulse, Milk, TriangleAlert } from "lucide-react";
+import { HeartPulse, Milk, Plus, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { activeWithdrawals, classifyDue, HEALTH_LABELS } from "@/lib/alerts/alerts";
 import { formatDateEC, todayISO } from "@/lib/dates/dates";
 import { getDB } from "@/lib/db/dexie";
@@ -20,7 +21,19 @@ export function HealthSection({ animalId }: { animalId: string }) {
   const withdrawals = activeWithdrawals(rows, today);
 
   return (
-    <Section title="Salud" Icon={HeartPulse}>
+    <Section
+      title="Salud"
+      Icon={HeartPulse}
+      action={
+        <Link
+          href={`/salud?animal=${animalId}`}
+          className="inline-flex min-h-12 items-center gap-1.5 rounded-xl bg-pasto-100 px-3 text-base font-bold text-pasto-900 active:scale-[0.97]"
+        >
+          <Plus aria-hidden className="size-5" strokeWidth={2.75} />
+          Registrar
+        </Link>
+      }
+    >
       {withdrawals.map(({ record, milkUntil, meatUntil }) => (
         <div key={record.id} role="alert" className="flex gap-3 rounded-xl border-2 border-alerta-700 bg-alerta-100 p-3 text-alerta-900">
           <TriangleAlert aria-hidden className="size-7 shrink-0" strokeWidth={2.5} />
@@ -36,7 +49,7 @@ export function HealthSection({ animalId }: { animalId: string }) {
         </div>
       ))}
       {rows.length === 0 ? (
-        <Empty>Sin registros de salud. Se registran desde la pestaña Salud (llega en la Fase 3).</Empty>
+        <Empty>Sin registros de salud.</Empty>
       ) : (
         <ul className="divide-y-2 divide-pasto-900/10">
           {rows.map((h) => (

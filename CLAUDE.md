@@ -3,7 +3,7 @@
 > **Cómo usar este archivo:** Claude Code lo lee solo. Si usas otra IA, pégalo como primer mensaje y pídele:
 > "Lee esto completo, dime en 5 líneas lo que entendiste, pregúntame en qué FASE estamos y trabaja SOLO esa fase."
 
-> **ESTADO ACTUAL (13-dic-2026):** Fase 1 lista (PR #1). Fase 2 hecha en `fase-2-ganado` (falta revisión y push). Sigue la Fase 3.
+> **ESTADO ACTUAL (13-dic-2026):** Fase 1 lista (PR #1). Fases 2 y 3 hechas en `fase-2-ganado` y `fase-3-salud` (falta revisión y push). Sigue la Fase 4.
 
 @AGENTS.md
 
