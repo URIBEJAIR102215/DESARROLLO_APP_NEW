@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowLeft, Ruler, Save, Scale } from "lucide-react";
+import { ArrowLeft, CircleCheck, Ruler, Save, Scale } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useMemo, useState } from "react";
@@ -106,6 +106,8 @@ function PesoIA() {
         source: mode,
       });
       setSaved(true);
+      // Sube al inicio para que se vea el aviso de "Guardado" con el peso
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
       setError(e instanceof Error ? `No se pudo guardar: ${e.message}` : "No se pudo guardar");
     } finally {
@@ -259,6 +261,14 @@ function PesoIA() {
   // Resultado
   return (
     <AppShell title="Peso IA" action={!saved ? back(mode === "fotos" ? "trasera" : "referencia") : undefined}>
+      {saved && estimate && (
+        <div role="alert" className="flex items-start gap-3 rounded-3xl border-2 border-pasto-900 bg-pasto-100 p-4 text-pasto-900">
+          <CircleCheck aria-hidden className="mt-0.5 size-8 shrink-0" strokeWidth={2.5} />
+          <p className="text-xl">
+            <strong>Guardado.</strong> {animal?.name} pesa aprox. <strong>{formatWeight(estimate.weightKg)}</strong> (± {formatWeight(estimate.marginKg)}).
+          </p>
+        </div>
+      )}
       {estimate && (
         <section className="flex flex-col gap-2 rounded-3xl border-2 border-pasto-900 bg-white p-5" aria-live="polite">
           <p className="text-lg">Peso estimado de {animal?.name}</p>
@@ -291,7 +301,6 @@ function PesoIA() {
       )}
       {saved ? (
         <>
-          <p role="status" className="rounded-2xl bg-pasto-100 p-3 text-lg font-bold text-pasto-900">Guardado en el historial de pesos.</p>
           <Button variant="secundario" onClick={restart}>Pesar otra vez</Button>
           {animal && <ButtonLink href={`/ganado/ficha?id=${animal.id}`} variant="suave">Ver ficha de {animal.name}</ButtonLink>}
         </>

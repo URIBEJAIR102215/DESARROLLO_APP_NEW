@@ -152,7 +152,7 @@ test.describe("sin internet", () => {
     await expect(main).toContainText(/\d+,\d kg \/ [\d.]+,\d+ lb/);
     await expect(main).toContainText(/± [\d,]+ kg \/ [\d,]+ lb/);
     await page.getByRole("button", { name: "Guardar estimación" }).click();
-    await expect(page.getByText("Guardado en el historial")).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText(/Guardado\. Luna pesa aprox\. [\d.]+,\d kg \/ [\d.]+,\d+ lb \(± /);
 
     // Báscula desde la ficha → la gráfica compara las dos series
     await page.goto(ficha);
