@@ -4,6 +4,7 @@ import { ArrowLeft, CloudUpload, LogOut, Mail } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { AppShell } from "@/components/app-shell";
+import { SyncPanel } from "@/components/sync-panel";
 import { useSync } from "@/components/sync-provider";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
@@ -54,6 +55,8 @@ export default function CuentaPage() {
           {syncing ? "Subiendo…" : "Subir ahora"}
         </Button>
       </section>
+
+      <SyncPanel />
 
       {!isSupabaseConfigured() ? (
         <p className="rounded-2xl bg-sol-100 p-4 text-lg">

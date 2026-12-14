@@ -9,7 +9,7 @@ Funciona sin internet y sube los datos a Supabase cuando vuelve la señal.
 - [x] **Fase 1:** base del proyecto, PWA, `schema.sql`, base local (Dexie) con cola de sync, utilidades de fotos/EXIF/kg-lb
 - [x] **Fase 2:** navegación de 4 pestañas, ganado (nacimiento + inventario), ficha, bajas, Inicio con semáforo, calendario y búsqueda por foto
 - [x] **Fase 3:** Salud y cuidados (individual o en grupo), próximo control con botones rápidos, retiro, gasto automático y alerta en 1 toque
-- [ ] Fase 4: Peso IA, gráficas, Excel y panel de sync
+- [x] **Fase 4:** Peso IA (2 fotos + vara, o cinta), margen de error, gráfica estimado vs báscula, Excel por hojas y panel de sync
 - [ ] Fase 5: pruebas y `DEPLOY.md`
 
 ## Arquitectura de carpetas
@@ -60,6 +60,25 @@ tests/                       Pruebas con Vitest
 4. Registra una vacuna con fecha pasada y próximo control = hoy: aparece en **rojo**. Tócala: Salud abre con ese animal y
    "Vacunación" ya elegidos. Guarda el nuevo control y la alerta roja pasa a verde.
 5. En Salud, busca un nombre que no existe: el botón **Registrar "nombre"** lo crea sin salir del formulario.
+
+## Cómo probar la Fase 4
+
+1. Corre `npm install` (llegaron `recharts` y `xlsx`), luego `npm run build && npm start`.
+2. Abre la app una vez con internet y después apaga el wifi (o modo avión).
+3. **Peso con cinta:** Peso IA → elige un animal → "Medí con cinta" → perímetro 180 y largo 150 →
+   "Calcular peso". Sale ≈ 448 kg / 988 lb con ± 8 %. Guarda.
+4. **Peso con fotos:** "Pesar otra vez" → "Con 2 fotos" → largo de la vara (100 cm) → foto de lado y de atrás
+   (cámara con silueta, cámara del teléfono o galería). Marca con 2 toques cada línea: vara, largo, alto del
+   pecho (lado) y vara, ancho del pecho (atrás). Sale el peso en kg/lb con su margen y el rango.
+5. En la ficha del animal toca **+ Báscula** y anota un peso real. La gráfica muestra báscula (azul, línea
+   continua) contra estimado (naranja, punteado, con su margen). Con pares báscula/estimado de la misma semana,
+   Peso IA te avisa cuánto se desvían tus estimaciones.
+6. **Excel:** en Ganado, "Descargar Excel" (toda la finca) o en la ficha "Descargar Excel de este animal". Trae
+   6 hojas: Inventario, Pesos (kg y lb), Nacimientos, Gastos, Sanidad y Reproducción. Funciona sin internet.
+7. **Respaldo** (toca el indicador "N por subir"): lista qué falta subir, de qué animal es y, si algo falló, el
+   motivo y el botón "Reintentar lo que falló".
+
+> El peso por fotos es una **estimación** (fórmula de Schaeffer). Para vender por peso, usa báscula.
 
 ## Comandos
 

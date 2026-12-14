@@ -5,6 +5,7 @@ import { Baby, ClipboardList, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AnimalCard } from "@/components/animal-card";
 import { AppShell } from "@/components/app-shell";
+import { ExcelButton } from "@/components/export/excel-button";
 import { ButtonLink } from "@/components/ui/button";
 import { Choice, inputClass } from "@/components/ui/field";
 import { getDB } from "@/lib/db/dexie";
@@ -79,6 +80,8 @@ export default function GanadoPage() {
           ))}
         </ul>
       )}
+
+      {animals && animals.length > 0 && <ExcelButton />}
     </AppShell>
   );
 }
