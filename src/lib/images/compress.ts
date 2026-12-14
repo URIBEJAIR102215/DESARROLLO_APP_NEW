@@ -17,7 +17,8 @@ export const COMPRESSION_PRESETS = {
 async function compress(file: File | Blob, opts: Options): Promise<Blob> {
   const { default: imageCompression } = await import("browser-image-compression");
   const input = file instanceof File ? file : new File([file], "foto.jpg", { type: file.type || "image/jpeg" });
-  return imageCompression(input, { useWebWorker: true, fileType: "image/jpeg", ...opts });
+  // useWebWorker: false porque el worker de la librería se descarga de un CDN y sin internet se cuelga
+  return imageCompression(input, { useWebWorker: false, fileType: "image/jpeg", ...opts });
 }
 
 export interface ProcessedPhoto {

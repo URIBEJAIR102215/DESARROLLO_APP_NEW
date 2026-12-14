@@ -5,10 +5,11 @@ import { createSerwistRoute } from "@serwist/turbopack";
 const revision = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.COMMIT_REF ?? crypto.randomUUID();
 
 export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } = createSerwistRoute({
-  additionalPrecacheEntries: [
-    { url: "/", revision },
-    { url: "/~offline", revision },
-  ],
+  // Todas las pantallas se guardan en el teléfono para abrir sin internet.
+  // (Por eso las fichas usan ?id= en vez de rutas dinámicas.)
+  additionalPrecacheEntries: ["/", "/ganado", "/ganado/nuevo", "/ganado/ficha", "/salud", "/peso", "/cuenta", "/~offline"].map(
+    (url) => ({ url, revision }),
+  ),
   swSrc: "src/app/sw.ts",
   useNativeEsbuild: true,
 });
