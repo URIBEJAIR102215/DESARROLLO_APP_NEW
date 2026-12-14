@@ -1,16 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { CloudCheck, CloudOff, CloudUpload, RefreshCw, TriangleAlert } from "lucide-react";
 import { useSync } from "./sync-provider";
 
 /**
  * Indicador discreto de conexión para la parte superior:
- * "En línea", "Sin señal" o "X pendientes por subir".
- * Tocarlo abre la pantalla de Respaldo (estado e inicio de sesión).
+ * "En línea", "Sin internet" o "X pendientes por subir".
+ * Tocarlo fuerza una sincronización.
  */
 export function SyncIndicator() {
-  const { online, syncing, pending, lastResult } = useSync();
+  const { online, syncing, pending, lastResult, syncNow } = useSync();
 
   let Icon = CloudCheck;
   let label = "En línea";
@@ -18,8 +17,7 @@ export function SyncIndicator() {
 
   if (!online) {
     Icon = CloudOff;
-    // El ícono de nube tachada ya dice "sin señal": el texto queda corto para no tapar el título
-    label = pending.total ? `${pending.total} por subir` : "Sin señal";
+    label = pending.total ? `Sin internet · ${pending.total} por subir` : "Sin internet";
     tone = "bg-tierra-100 text-tierra-900 border-tierra-700";
   } else if (syncing) {
     Icon = RefreshCw;
@@ -28,10 +26,6 @@ export function SyncIndicator() {
     Icon = TriangleAlert;
     label = `${pending.errors} con error`;
     tone = "bg-alerta-100 text-alerta-900 border-alerta-700";
-  } else if (lastResult?.state === "sin_sesion" || lastResult?.state === "sin_configurar") {
-    Icon = CloudOff;
-    label = "Sin respaldo";
-    tone = "bg-sol-100 text-sol-900 border-sol-700";
   } else if (pending.total > 0) {
     Icon = CloudUpload;
     label = `${pending.total} por subir`;
@@ -46,15 +40,16 @@ export function SyncIndicator() {
         : undefined;
 
   return (
-    <Link
-      href="/cuenta"
-      title={hint ?? "Ver el respaldo"}
+    <button
+      type="button"
+      onClick={() => void syncNow()}
+      disabled={!online || syncing}
+      title={hint ?? "Tocar para sincronizar ahora"}
       aria-live="polite"
-      aria-label={`${online ? "" : "Sin señal, "}${label}`}
-      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 px-3 text-base font-bold ${tone} shrink-0`}
+      className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 px-4 text-base font-bold ${tone} disabled:opacity-90`}
     >
       <Icon aria-hidden className={`size-5 ${syncing ? "animate-spin" : ""}`} strokeWidth={2.5} />
       <span className="whitespace-nowrap">{label}</span>
-    </Link>
+    </button>
   );
 }

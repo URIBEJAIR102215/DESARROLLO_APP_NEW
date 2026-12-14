@@ -13,9 +13,6 @@ declare const self: ServiceWorkerGlobalScope;
 
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
-  // Las pantallas usan ?id= y ?modo=: se ignoran los parámetros al buscar en
-  // el caché para que /ganado/ficha?id=... abra sin internet.
-  precacheOptions: { ignoreURLParametersMatching: [/.*/], cleanupOutdatedCaches: true },
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,

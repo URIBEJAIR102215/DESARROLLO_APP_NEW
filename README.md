@@ -7,9 +7,9 @@ Funciona sin internet y sube los datos a Supabase cuando vuelve la señal.
 ## Estado
 
 - [x] **Fase 1:** base del proyecto, PWA, `schema.sql`, base local (Dexie) con cola de sync, utilidades de fotos/EXIF/kg-lb
-- [x] **Fase 2:** navegación de 4 pestañas, ganado (nacimiento + inventario), ficha, bajas, Inicio con semáforo, calendario y búsqueda por foto
-- [x] **Fase 3:** Salud y cuidados (individual o en grupo), próximo control con botones rápidos, retiro, gasto automático y alerta en 1 toque
-- [x] **Fase 4:** Peso IA (2 fotos + vara, o cinta), margen de error, gráfica estimado vs báscula, Excel por hojas y panel de sync
+- [ ] Fase 2: navegación de 4 pestañas, ganado, ficha e Inicio
+- [ ] Fase 3: Salud y cuidados + semáforo de alertas
+- [ ] Fase 4: Peso IA, gráficas, Excel y panel de sync
 - [ ] Fase 5: pruebas y `DEPLOY.md`
 
 ## Arquitectura de carpetas
@@ -22,13 +22,12 @@ src/app/                     Rutas (App Router)
   sw.ts                      Service worker (Serwist): la app abre sin internet
   serwist/[path]/route.ts    Genera /serwist/sw.js en el build
   ~offline/                  Pantalla de respaldo sin conexión
-src/components/              Interfaz: app-shell, barra inferior, ficha/, home/, ui/ (botones, campos, hojas)
+src/components/              Componentes de interfaz (sync-provider, sync-indicator…)
 src/lib/db/                  Dexie (IndexedDB), tipos y repositorio con cola de sync
 src/lib/sync/                Motor de sincronización y cliente de Supabase
 src/lib/images/              Compresión diferenciada y lectura EXIF
 src/lib/units/               Conversión kg ⇄ lb (la BD solo guarda kg)
 src/lib/dates/               Fechas locales, edad y botones rápidos de próximo control
-src/lib/alerts/              Semáforo (rojo/amarillo/verde) y tiempos de retiro
 tests/                       Pruebas con Vitest
 ```
 
@@ -38,47 +37,6 @@ tests/                       Pruebas con Vitest
 2. Las fotos se guardan como `Blob` en la tabla `photos`; la fila apunta a `local:<id>`.
 3. Con señal, `runSync()` sube primero las fotos a Storage, reemplaza `local:<id>` por la ruta real y luego hace `upsert` de la fila.
 4. Si se corta la red, la corrida se detiene y lo pendiente espera a la siguiente.
-
-## Cómo probar la Fase 2
-
-1. `npm run build && npm start` y abre `http://localhost:3000` (el modo sin internet solo funciona así, no con `npm run dev`).
-2. Recarga una vez para que el teléfono/navegador guarde las pantallas. Luego corta el internet (DevTools > Network > Offline).
-3. **Ganado > Inventario inicial:** registra una vaca con foto. Fíjate que el conteo de Inicio sube.
-4. **Ganado > Nuevo nacimiento:** registra un ternero y elige a la vaca como madre. En la ficha de la vaca aparece la cría.
-5. En la ficha: anota un peso de báscula (se ve en kg y lb), un gasto y un evento reproductivo.
-6. Registra una **Venta** de un animal: el conteo de Inicio baja. "Fue un error" lo devuelve a activo.
-7. **Inicio > Buscar con una foto:** usa otra foto del mismo animal; debería salir primero.
-8. El indicador de arriba muestra cuántos registros faltan por subir. Para respaldar en la nube: tócalo, entra con tu correo
-   (código de 6 números) y se sube todo. En Supabase, en *Authentication > Email Templates > Magic Link*, agrega `{{ .Token }}`
-   a la plantilla para que el correo traiga el código.
-
-## Cómo probar la Fase 3
-
-1. Con al menos 2 vacas registradas, ve a **Salud > En grupo**, elige las dos (o "Elegir los N").
-2. **Desparasitación**, producto, botón **30 días**. En "Más datos" pon retiro de leche y costo por animal. Guarda.
-3. En **Inicio** el semáforo las muestra en verde. En la ficha de cada vaca aparece el retiro activo y el gasto de salud.
-4. Registra una vacuna con fecha pasada y próximo control = hoy: aparece en **rojo**. Tócala: Salud abre con ese animal y
-   "Vacunación" ya elegidos. Guarda el nuevo control y la alerta roja pasa a verde.
-5. En Salud, busca un nombre que no existe: el botón **Registrar "nombre"** lo crea sin salir del formulario.
-
-## Cómo probar la Fase 4
-
-1. Corre `npm install` (llegaron `recharts` y `xlsx`), luego `npm run build && npm start`.
-2. Abre la app una vez con internet y después apaga el wifi (o modo avión).
-3. **Peso con cinta:** Peso IA → elige un animal → "Medí con cinta" → perímetro 180 y largo 150 →
-   "Calcular peso". Sale ≈ 448 kg / 988 lb con ± 8 %. Guarda.
-4. **Peso con fotos:** "Pesar otra vez" → "Con 2 fotos" → largo de la vara (100 cm) → foto de lado y de atrás
-   (cámara con silueta, cámara del teléfono o galería). Marca con 2 toques cada línea: vara, largo, alto del
-   pecho (lado) y vara, ancho del pecho (atrás). Sale el peso en kg/lb con su margen y el rango.
-5. En la ficha del animal toca **+ Báscula** y anota un peso real. La gráfica muestra báscula (azul, línea
-   continua) contra estimado (naranja, punteado, con su margen). Con pares báscula/estimado de la misma semana,
-   Peso IA te avisa cuánto se desvían tus estimaciones.
-6. **Excel:** en Ganado, "Descargar Excel" (toda la finca) o en la ficha "Descargar Excel de este animal". Trae
-   6 hojas: Inventario, Pesos (kg y lb), Nacimientos, Gastos, Sanidad y Reproducción. Funciona sin internet.
-7. **Respaldo** (toca el indicador "N por subir"): lista qué falta subir, de qué animal es y, si algo falló, el
-   motivo y el botón "Reintentar lo que falló".
-
-> El peso por fotos es una **estimación** (fórmula de Schaeffer). Para vender por peso, usa báscula.
 
 ## Comandos
 

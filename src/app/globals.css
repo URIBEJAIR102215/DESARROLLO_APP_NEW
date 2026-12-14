@@ -8,9 +8,8 @@
 @theme {
   --font-sans: var(--font-atkinson), system-ui, sans-serif;
 
-  /* Fondo "cal" (pared encalada) y tinta verde-negra: contraste AAA */
-  --color-cal: #eceee6;
-  --color-tinta: #1d2418;
+  --color-crema: #f6f3ea;
+  --color-tinta: #1b1a17;
 
   --color-pasto-100: #e3efd9;
   --color-pasto-500: #3f8a4f;
@@ -40,7 +39,7 @@ html {
 }
 
 body {
-  background: var(--color-cal);
+  background: var(--color-crema);
   color: var(--color-tinta);
 }
 
