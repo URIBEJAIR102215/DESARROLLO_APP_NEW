@@ -1,7 +1,9 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { Plus, Scale } from "lucide-react";
+import { Camera, Plus, Scale } from "lucide-react";
+import Link from "next/link";
+import { WeightChart } from "@/components/peso/weight-chart";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Choice, Field, inputClass } from "@/components/ui/field";
@@ -9,13 +11,13 @@ import { Sheet } from "@/components/ui/sheet";
 import { formatDateEC, todayISO, toLocalISODate } from "@/lib/dates/dates";
 import { getDB } from "@/lib/db/dexie";
 import { saveRecord } from "@/lib/db/repository";
+import { methodLabel } from "@/lib/db/weights";
 import { formatWeight, isValidWeightKg, lbToKg } from "@/lib/units/weight";
 import { Empty, Section, SectionButton } from "./section";
 
-const METHOD: Record<string, string> = { bascula: "Báscula", ia_foto: "Estimado por fotos" };
 
 /** Historial de pesos (kg y lb) y registro rápido de peso de báscula. */
-export function WeightsSection({ animalId }: { animalId: string }) {
+export function WeightsSection({ animalId, chart = true }: { animalId: string; chart?: boolean }) {
   const rows = useLiveQuery(
     () => getDB().weight_records.where("animal_id").equals(animalId).reverse().sortBy("recorded_at"),
     [animalId],
@@ -48,6 +50,13 @@ export function WeightsSection({ animalId }: { animalId: string }) {
 
   return (
     <Section title="Pesos" Icon={Scale} action={<SectionButton Icon={Plus} onClick={() => setOpen(true)}>Báscula</SectionButton>}>
+      {chart && rows.length > 0 && <WeightChart records={rows} />}
+      <Link
+        href={`/peso?animal=${animalId}`}
+        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-pasto-900 bg-white text-lg font-bold active:scale-[0.98]"
+      >
+        <Camera aria-hidden className="size-6" /> Estimar con fotos
+      </Link>
       {rows.length === 0 ? (
         <Empty>Sin pesos registrados.</Empty>
       ) : (
@@ -57,8 +66,8 @@ export function WeightsSection({ animalId }: { animalId: string }) {
               <div>
                 <p className="text-lg font-bold tabular-nums">{formatWeight(w.weight_kg)}</p>
                 <p className="text-base text-tinta/75">
-                  {METHOD[w.method]}
-                  {w.error_margin_kg ? `, margen ± ${w.error_margin_kg} kg` : ""}
+                  {methodLabel(w)}
+                  {w.error_margin_kg ? `, margen ± ${formatWeight(w.error_margin_kg)}` : ""}
                 </p>
               </div>
               <p className="text-base">{formatDateEC(toLocalISODate(new Date(w.recorded_at)))}</p>
