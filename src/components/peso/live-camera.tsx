@@ -1,8 +1,9 @@
 "use client";
 
 import { Camera, ImageIcon, LoaderCircle, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { processPhoto, type ProcessedPhoto } from "@/lib/images/compress";
+import { useObjectUrl } from "@/lib/images/use-object-url";
 import { RearSilhouette, SideSilhouette } from "./silhouettes";
 
 /**
@@ -26,8 +27,7 @@ export function LiveCamera({
   const [live, setLive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const preview = useMemo(() => (value ? URL.createObjectURL(value.blob) : null), [value]);
-  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+  const preview = useObjectUrl(value?.blob);
 
   useEffect(() => () => streamRef.current?.getTracks().forEach((t) => t.stop()), []);
 
