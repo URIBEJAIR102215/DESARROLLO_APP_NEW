@@ -25,6 +25,8 @@ export class GanaderiaDB extends Dexie {
   reproductive_events!: EntityTable<ReproductiveEvent, "id">;
   photos!: EntityTable<LocalPhoto, "id">;
   sync_queue!: EntityTable<SyncQueueItem, "seq">;
+  /** Caché local (no se sincroniza) de firmas para la búsqueda por foto. */
+  visual_signatures!: EntityTable<{ ref: string; hist: number[]; hash: number[] }, "ref">;
 
   constructor(name = "gestion-ganadera") {
     super(name);
@@ -37,6 +39,8 @@ export class GanaderiaDB extends Dexie {
       photos: "id, record_id",
       sync_queue: "++seq, status, [table+record_id], photo_id",
     });
+    // v2: caché de firmas visuales para la búsqueda por foto
+    this.version(2).stores({ visual_signatures: "ref" });
   }
 }
 
