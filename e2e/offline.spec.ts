@@ -1,0 +1,182 @@
+/**
+ * Prueba de punta a punta: cada "Listo cuando" de CLAUDE.md, sin internet.
+ * Cada prueba abre un navegador limpio (IndexedDB vacío), carga la app una
+ * vez con señal para que el service worker guarde todo y luego corta la red.
+ */
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import path from "node:path";
+import * as XLSX from "xlsx";
+
+const foto = (n: string) => path.join(__dirname, "fixtures", `${n}.jpg`);
+
+async function abrirSinInternet(page: Page, context: BrowserContext) {
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  // Espera a que el service worker controle la página (precache listo)
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30_000 }).catch(() => page.reload());
+  await context.setOffline(true);
+}
+
+function hoyLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+async function registrar(
+  page: Page,
+  o: { modo: "inventario" | "nacimiento"; nombre: string; categoria?: string; foto: string; sexo?: string; madre?: string },
+) {
+  await page.goto(`/ganado/nuevo?modo=${o.modo}`);
+  await page.locator("input[type=file]").nth(1).setInputFiles(foto(o.foto));
+  await expect(page.locator('img[alt="Foto elegida"]')).toBeVisible();
+  await page.fill("#nombre", o.nombre);
+  if (o.categoria) await page.getByRole("radio", { name: o.categoria, exact: true }).click();
+  if (o.sexo) await page.getByRole("radio", { name: o.sexo, exact: true }).click();
+  if (o.madre) await page.getByRole("button", { name: o.madre }).click();
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await page.waitForURL(/ficha/);
+  await expect(page.locator("h1", { hasText: o.nombre })).toBeVisible();
+}
+
+test.describe("sin internet", () => {
+  let errores: string[];
+  test.beforeEach(async ({ page, context }) => {
+    errores = [];
+    page.on("pageerror", (e) => errores.push(e.message));
+    await abrirSinInternet(page, context);
+  });
+  test.afterEach(() => expect(errores, "errores de JavaScript en la página").toEqual([]));
+
+  test("Fase 1: la app abre sin internet y todas las pestañas cargan", async ({ page }) => {
+    for (const [ruta, texto] of [
+      ["/", "Alertas"],
+      ["/ganado", "Inventario inicial"],
+      ["/salud", "Qué se aplicó"],
+      ["/peso", "¿A qué animal"],
+      ["/cuenta", "Qué falta subir"],
+      ["/ganado/ficha?id=x", "no existe"],
+    ]) {
+      await page.goto(ruta);
+      await expect(page.getByText(texto).first()).toBeVisible();
+    }
+  });
+
+  test("Fase 2: vaca con foto, ternero con madre y baja que descuenta", async ({ page }) => {
+    await registrar(page, { modo: "inventario", nombre: "Luna", categoria: "Vaca", foto: "luna" });
+    await registrar(page, { modo: "inventario", nombre: "Tornado", categoria: "Toro", foto: "toro" });
+    await registrar(page, { modo: "nacimiento", nombre: "Lunita", sexo: "Hembra", madre: "Luna", foto: "cria" });
+
+    await page.getByRole("link", { name: /Luna Madre/ }).click();
+    await expect(page.getByText("Crías (1)")).toBeVisible();
+
+    const conteo = page.locator('section[aria-label="Ganado activo"]');
+    await page.goto("/");
+    await expect(conteo).toContainText(/1\s*Vacas?\s*1\s*Toros?\s*1\s*Terneros?/);
+
+    await page.goto("/ganado");
+    await page.getByRole("link", { name: /Tornado/ }).click();
+    await page.getByRole("button", { name: "Venta" }).click();
+    await page.getByRole("button", { name: "Confirmar" }).click();
+    await expect(page.getByText("Fue un error")).toBeVisible();
+
+    await page.goto("/");
+    await expect(conteo).toContainText(/1\s*Vacas?\s*0\s*Toros?\s*1\s*Terneros?/);
+  });
+
+  test("Fase 3: desparasitación en grupo a 30 días y alerta roja que abre Salud", async ({ page }) => {
+    await registrar(page, { modo: "inventario", nombre: "Luna", categoria: "Vaca", foto: "luna" });
+    await registrar(page, { modo: "inventario", nombre: "Canela", categoria: "Vaca", foto: "toro" });
+
+    // Vacuna con próximo control HOY → rojo
+    await page.goto("/salud");
+    await page.getByRole("button", { name: /Luna$/ }).click();
+    await page.getByRole("radio", { name: /Vacunación/ }).click();
+    await page.getByRole("button", { name: "Carbunco" }).click();
+    await page.fill("#faplic", "2026-06-13");
+    await page.fill('input[aria-label="Fecha del próximo control"]', hoyLocal());
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(page.getByText("Guardado")).toBeVisible();
+
+    // Grupo: desparasitación a 30 días → verde
+    await page.getByRole("button", { name: "Registrar otro" }).click();
+    await page.getByRole("radio", { name: /En grupo/ }).click();
+    await page.getByRole("button", { name: /Luna$/ }).click();
+    await page.getByRole("button", { name: /Canela$/ }).click();
+    await page.getByRole("radio", { name: /Desparasitación/ }).click();
+    await page.fill("#producto", "Ivermectina 1%");
+    await page.getByRole("button", { name: "30 días" }).click();
+    await page.getByRole("button", { name: /Guardar en/ }).click();
+    await expect(page.getByText("Guardado")).toBeVisible();
+
+    await page.goto("/");
+    const semaforo = page.locator('[aria-label="Resumen del semáforo"]');
+    await expect(semaforo).toContainText(/1\s*Urgentes?\s*0\s*Próximos?\s*2\s*Al día/);
+
+    await page.getByRole("link", { name: /Luna, Vacunación/ }).click();
+    await page.waitForURL(/salud\?animal=.*categoria=vacunacion/);
+    await expect(page.getByText("Animal: Luna")).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Vacunación/ })).toHaveAttribute("aria-checked", "true");
+  });
+
+  test("Fase 4: peso con 2 fotos y vara, báscula, gráfica y Excel por hojas", async ({ page }) => {
+    await registrar(page, { modo: "inventario", nombre: "Luna", categoria: "Vaca", foto: "luna" });
+    const ficha = page.url();
+
+    await page.goto("/peso");
+    await page.getByRole("button", { name: /Luna/ }).click();
+    await page.getByRole("radio", { name: "Con 2 fotos" }).click();
+    await page.fill("#vara", "100");
+    await page.getByRole("button", { name: "Siguiente: fotos" }).click();
+    const galeria = page.locator("input[type=file]:not([capture])");
+    await galeria.nth(0).setInputFiles(foto("luna"));
+    await galeria.nth(1).setInputFiles(foto("toro"));
+    const siguiente = page.getByRole("button", { name: "Siguiente: marcar medidas" });
+    await expect(siguiente).toBeEnabled();
+    await siguiente.click();
+
+    async function marcar(puntos: [number, number][]) {
+      const zona = page.locator('svg[aria-label="Zona para marcar puntos"]');
+      await expect(zona).toBeVisible();
+      const c = (await zona.boundingBox())!;
+      for (const [x, y] of puntos) await page.mouse.click(c.x + c.width * x, c.y + c.height * y);
+    }
+    // De lado: vara 0,2 del ancho (=100 cm), largo 0,32 (160 cm), alto del pecho 0,14 (70 cm)
+    await marcar([[0.1, 0.9], [0.3, 0.9], [0.3, 0.3], [0.62, 0.3], [0.4, 0.5], [0.54, 0.5]]);
+    await page.getByRole("button", { name: "Siguiente: foto de atrás" }).click();
+    // De atrás: vara 0,25 (=100 cm), ancho del pecho 0,125 (50 cm)
+    await marcar([[0.1, 0.9], [0.35, 0.9], [0.4, 0.5], [0.525, 0.5]]);
+    await page.getByRole("button", { name: /Calcular/ }).click();
+
+    const main = page.locator("main");
+    await expect(main).toContainText(/Peso estimado de Luna/);
+    await expect(main).toContainText(/\d+,\d kg \/ [\d.]+,\d+ lb/);
+    await expect(main).toContainText(/± [\d,]+ kg \/ [\d,]+ lb/);
+    await page.getByRole("button", { name: "Guardar estimación" }).click();
+    await expect(page.getByText("Guardado en el historial")).toBeVisible();
+
+    // Báscula desde la ficha → la gráfica compara las dos series
+    await page.goto(ficha);
+    await page.getByRole("button", { name: "Báscula", exact: true }).click();
+    await page.locator("#peso").fill("510");
+    await page.getByRole("button", { name: "Guardar peso" }).click();
+    await expect(page.getByText("1.124,36 lb")).toBeVisible();
+    await expect(page.locator(".recharts-legend-wrapper")).toContainText("Báscula");
+    await expect(page.locator(".recharts-legend-wrapper")).toContainText("Estimado");
+
+    // Excel de la finca: una hoja por tabla, pesos en kg y lb
+    await page.goto("/ganado");
+    const [descarga] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Descargar Excel" }).click(),
+    ]);
+    const libro = XLSX.readFile(await descarga.path());
+    expect(libro.SheetNames).toEqual(["Inventario", "Pesos", "Nacimientos", "Gastos", "Sanidad", "Reproducción"]);
+    const pesos = XLSX.utils.sheet_to_json<Record<string, unknown>>(libro.Sheets.Pesos);
+    expect(pesos).toHaveLength(2);
+    expect(pesos.find((p) => p["Método"] === "Báscula")).toMatchObject({ "Peso (kg)": 510, "Peso (lb)": 1124.4 });
+
+    // Panel de respaldo: lo registrado espera para subir
+    await page.goto("/cuenta");
+    await expect(page.locator("section[aria-labelledby=pendientes]")).toContainText("Peso, Luna");
+  });
+});
