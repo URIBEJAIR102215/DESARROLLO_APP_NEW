@@ -1,0 +1,40 @@
+# Revisa cada push y cada PR: tipos, lint, pruebas, build y prueba offline completa.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tipos
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Pruebas (Vitest)
+        run: npm test
+      - name: Navegador para la prueba offline
+        run: npx playwright install --with-deps chromium
+      - name: Build + prueba offline (Playwright)
+        run: npm run e2e
+      - name: Reporte si falla
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
