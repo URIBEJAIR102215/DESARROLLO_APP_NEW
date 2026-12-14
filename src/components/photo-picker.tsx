@@ -1,9 +1,10 @@
 "use client";
 
 import { Camera, ImageIcon, LoaderCircle } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import { processPhoto, type ProcessedPhoto } from "@/lib/images/compress";
 import type { PhotoKind } from "@/lib/db/types";
+import { useObjectUrl } from "@/lib/images/use-object-url";
 
 /**
  * Dos botones grandes: "Tomar foto" (abre la cámara trasera) y
@@ -23,9 +24,7 @@ export function PhotoPicker({
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const preview = useMemo(() => (value ? URL.createObjectURL(value.thumbnail ?? value.blob) : null), [value]);
-  // Libera la memoria de la vista previa anterior
-  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+  const preview = useObjectUrl(value ? (value.thumbnail ?? value.blob) : null);
 
   async function handle(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];

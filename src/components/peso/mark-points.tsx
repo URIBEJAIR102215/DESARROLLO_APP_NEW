@@ -1,7 +1,8 @@
 "use client";
 
 import { Undo2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useObjectUrl } from "@/lib/images/use-object-url";
 import type { Point, Segment } from "@/lib/weight/zoometry";
 
 export interface SegmentSpec {
@@ -25,8 +26,7 @@ export function MarkPoints({
   specs: SegmentSpec[];
   onChange: (segments: Record<string, Segment> | null, imageWidth: number) => void;
 }) {
-  const url = useMemo(() => URL.createObjectURL(blob), [blob]);
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  const url = useObjectUrl(blob)!;
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [points, setPoints] = useState<Point[]>([]);
   const [drag, setDrag] = useState<number | null>(null);

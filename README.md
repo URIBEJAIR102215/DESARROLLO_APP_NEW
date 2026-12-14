@@ -10,7 +10,7 @@ Funciona sin internet y sube los datos a Supabase cuando vuelve la señal.
 - [x] **Fase 2:** navegación de 4 pestañas, ganado (nacimiento + inventario), ficha, bajas, Inicio con semáforo, calendario y búsqueda por foto
 - [x] **Fase 3:** Salud y cuidados (individual o en grupo), próximo control con botones rápidos, retiro, gasto automático y alerta en 1 toque
 - [x] **Fase 4:** Peso IA (2 fotos + vara, o cinta), margen de error, gráfica estimado vs báscula, Excel por hojas y panel de sync
-- [ ] Fase 5: pruebas y `DEPLOY.md`
+- [x] **Fase 5:** prueba offline completa con Playwright (`npm run e2e`), CI en GitHub Actions y guía de publicación [`DEPLOY.md`](DEPLOY.md)
 
 ## Arquitectura de carpetas
 
@@ -84,9 +84,21 @@ tests/                       Pruebas con Vitest
 
 ```bash
 npm install
-cp .env.example .env.local   # poner URL y anon key de Supabase
+cp .env.example .env.local   # poner URL y publishable key de Supabase
 npm run dev                  # desarrollo
 npm run build && npm start   # producción (el service worker solo se activa aquí)
-npm test                     # pruebas
-npm run typecheck
+npm test                     # pruebas unitarias (Vitest)
+npm run check                # tipos + lint + pruebas + build, todo junto
+npm run e2e                  # prueba completa SIN internet en tamaño celular (Playwright)
 ```
+
+La primera vez que corras `npm run e2e` instala el navegador: `npx playwright install chromium`.
+Para publicar la app sigue [`DEPLOY.md`](DEPLOY.md).
+
+## Cómo probar la Fase 5
+
+1. `npm run e2e`: abre la app, corta la red y recorre el "Listo cuando" de las fases 1 a 4 (registro con foto,
+   ternero con madre, baja, salud en grupo, alerta roja que abre Salud, peso con fotos y vara, báscula, gráfica,
+   Excel con 6 hojas y panel de respaldo). Deben salir **4 passed**.
+2. En GitHub, cada PR corre el CI (pestaña *Checks*): tipos, lint, pruebas, build y la misma prueba offline.
+3. Sigue `DEPLOY.md` para dejarla publicada en Vercel con Supabase.

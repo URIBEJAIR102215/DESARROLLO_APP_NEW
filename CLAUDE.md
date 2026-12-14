@@ -3,7 +3,8 @@
 > **Cómo usar este archivo:** Claude Code lo lee solo. Si usas otra IA, pégalo como primer mensaje y pídele:
 > "Lee esto completo, dime en 5 líneas lo que entendiste, pregúntame en qué FASE estamos y trabaja SOLO esa fase."
 
-> **ESTADO ACTUAL (14-dic-2026):** Fase 1 lista (PR #1). Fases 2, 3 y 4 hechas en `fase-2-ganado`, `fase-3-salud` y `fase-4-peso` (falta revisión y push). Sigue la Fase 5.
+> **ESTADO ACTUAL (14-dic-2026):** Las 5 fases están hechas, cada una en su PR (#1 a #5, encadenados: se fusionan en orden).
+> Lo que sigue son mejoras; cada una con su rama `mejora-<nombre>` y su PR.
 
 @AGENTS.md
 
@@ -26,7 +27,8 @@ con tecnología. Los animales **no tienen arete**: se reconocen por **nombre y f
 | Nube | Supabase (PostgreSQL + Storage + Auth por código al correo) |
 | Fotos | `browser-image-compression` + `exifr` |
 | Gráficas / Excel | `recharts` / `xlsx` (Fase 4) |
-| Despliegue | Vercel o Netlify (Fase 5, `DEPLOY.md`) |
+| Despliegue | Vercel (Fase 5, `DEPLOY.md`) |
+| Pruebas | Vitest (unitarias) + Playwright (`e2e/`, sin internet) + GitHub Actions |
 
 **Ojo:** Next 16 cambia cosas. Antes de usar una API de Next, revisa `node_modules/next/dist/docs/`.
 
@@ -108,6 +110,6 @@ en el teléfono** y abran sin internet.
 
 1. Una fase a la vez. No toques lo de otras fases salvo para conectar.
 2. Código simple, comentarios en español, interfaz en español de Ecuador.
-3. Antes de cerrar: `npm run typecheck`, `npx eslint`, `npm test` y `npm run build`.
+3. Antes de cerrar: `npm run check` (tipos, lint, pruebas y build) y `npm run e2e` (prueba offline completa).
 4. Nunca subas `.env` ni llaves.
 5. Respeta las reglas de honestidad (sección 6) en todo texto visible.

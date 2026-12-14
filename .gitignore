@@ -42,3 +42,7 @@ next-env.d.ts
 
 # env de ejemplo sí se sube
 !.env.example
+
+# pruebas e2e
+/test-results/
+/playwright-report/
