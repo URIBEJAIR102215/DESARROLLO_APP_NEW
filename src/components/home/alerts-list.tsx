@@ -12,13 +12,19 @@ const STYLE: Record<AlertLevel, { box: string; dot: string; word: string }> = {
   verde: { box: "border-pasto-700 bg-pasto-100 text-pasto-900", dot: "bg-pasto-500", word: "AL DÍA" },
 };
 
-/** Una alerta: "Luna - URGENTE - Desparasitación - 13/12/2026". Tocarla abre la ficha. */
+/**
+ * Una alerta: "Luna - URGENTE - Desparasitación - 13/12/2026".
+ * Las de salud abren Salud con el animal y la categoría ya elegidos (1 toque);
+ * las de parto abren la ficha.
+ */
 function AlertRow({ a }: { a: FarmAlert }) {
   const s = STYLE[a.level];
+  const href =
+    a.kind === "salud" ? `/salud?animal=${a.animal_id}&categoria=${a.category}` : `/ganado/ficha?id=${a.animal_id}`;
   return (
     <li>
       <Link
-        href={`/ganado/ficha?id=${a.animal_id}`}
+        href={href}
         className={`flex min-h-16 items-center gap-3 rounded-2xl border-2 px-3 py-2 active:scale-[0.98] ${s.box}`}
       >
         <span className={`size-5 shrink-0 rounded-full ${s.dot}`} aria-hidden />
