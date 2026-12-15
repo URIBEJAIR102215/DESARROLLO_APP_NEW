@@ -122,7 +122,12 @@ create table if not exists public.health_records (
   constraint health_next_after_event check (next_due_date is null or next_due_date >= event_date)
 );
 
-create index if not exists health_animal_idx   on public.health_records (animal_id, event_date desc);
+-- Qué toca en el próximo control si no es lo mismo que se aplicó
+-- (ej.: hoy desparasitante y la próxima semana la vitamina). null = lo mismo.
+alter table public.health_records add column if not exists next_category text
+  check (next_category is null or next_category in ('desparasitacion', 'vacunacion', 'vitaminas', 'tratamiento'));
+
+create index if not exists health_animal_idx  on public.health_records (animal_id, event_date desc);
 create index if not exists health_due_idx      on public.health_records (owner_id, next_due_date)
   where next_due_date is not null and completed_at is null;
 create index if not exists health_group_idx    on public.health_records (group_application_id);
@@ -182,6 +187,29 @@ create trigger reproductive_events_updated_at before update on public.reproducti
   for each row execute function public.set_updated_at();
 
 -- =====================================================================
+-- 5b. LECHE: litros de la finca por día, con precio y foto de evidencia
+-- =====================================================================
+create table if not exists public.milk_records (
+  id               uuid primary key default gen_random_uuid(),
+  owner_id         uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  record_date      date not null,                 -- el día del ordeño
+  liters           numeric(8, 2) not null check (liters > 0 and liters < 100000),
+  price_per_liter  numeric(8, 4) check (price_per_liter is null or price_per_liter >= 0),  -- USD
+  photo_url        text,                          -- báscula o marca del tacho
+  thumbnail_url    text,
+  photo_taken_at   timestamptz,
+  notes            text,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now()
+);
+
+create index if not exists milk_owner_date_idx on public.milk_records (owner_id, record_date);
+
+drop trigger if exists milk_records_updated_at on public.milk_records;
+create trigger milk_records_updated_at before update on public.milk_records
+  for each row execute function public.set_updated_at();
+
+-- =====================================================================
 -- 6. VISTA DE APOYO: gasto total por animal (para la ficha)
 -- =====================================================================
 create or replace view public.animal_expense_totals
@@ -204,7 +232,7 @@ do $$
 declare
   t text;
 begin
-  foreach t in array array['animals', 'weight_records', 'health_records', 'expenses', 'reproductive_events']
+  foreach t in array array['animals', 'weight_records', 'health_records', 'expenses', 'reproductive_events', 'milk_records']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists "%s_owner_all" on public.%I', t, t);

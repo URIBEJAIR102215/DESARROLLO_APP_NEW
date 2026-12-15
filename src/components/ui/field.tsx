@@ -36,9 +36,10 @@ export function Choice<T extends string>({
   value: T | null;
   options: { value: T; label: string; icon?: React.ReactNode }[];
   onChange: (v: T) => void;
-  columns?: 2 | 3 | 4;
+  /** 1 = una opción por fila, a lo ancho, con el ícono a la izquierda (para textos largos) */
+  columns?: 1 | 2 | 3 | 4;
 }) {
-  const cols = { 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" }[columns];
+  const cols = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" }[columns];
   return (
     <div role="radiogroup" aria-label={name} className={`grid ${cols} gap-2`}>
       {options.map((o) => {
@@ -50,7 +51,7 @@ export function Choice<T extends string>({
             role="radio"
             aria-checked={checked}
             onClick={() => onChange(o.value)}
-            className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-2 py-2 text-lg font-bold transition-transform active:scale-[0.97] ${
+            className={`flex min-h-14 ${columns === 1 ? "flex-row justify-start gap-3 px-4 text-left" : "flex-col justify-center gap-1 px-2 text-center"} items-center rounded-2xl border-2 py-2 text-lg font-bold leading-tight transition-transform active:scale-[0.97] ${
               checked ? "border-pasto-900 bg-pasto-700 text-white" : "border-pasto-900/40 bg-white text-tinta"
             }`}
           >

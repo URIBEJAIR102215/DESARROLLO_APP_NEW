@@ -4,6 +4,7 @@ import type {
   Expense,
   HealthRecord,
   LocalPhoto,
+  MilkRecord,
   ReproductiveEvent,
   SyncQueueItem,
   WeightRecord,
@@ -23,6 +24,7 @@ export class GanaderiaDB extends Dexie {
   health_records!: EntityTable<HealthRecord, "id">;
   expenses!: EntityTable<Expense, "id">;
   reproductive_events!: EntityTable<ReproductiveEvent, "id">;
+  milk_records!: EntityTable<MilkRecord, "id">;
   photos!: EntityTable<LocalPhoto, "id">;
   sync_queue!: EntityTable<SyncQueueItem, "seq">;
   /** Caché local (no se sincroniza) de firmas para la búsqueda por foto. */
@@ -41,6 +43,8 @@ export class GanaderiaDB extends Dexie {
     });
     // v2: caché de firmas visuales para la búsqueda por foto
     this.version(2).stores({ visual_signatures: "ref" });
+    // v3: registro diario de leche
+    this.version(3).stores({ milk_records: "id, record_date" });
   }
 }
 

@@ -51,7 +51,8 @@ test.describe("sin internet", () => {
     for (const [ruta, texto] of [
       ["/", "Alertas"],
       ["/ganado", "Inventario inicial"],
-      ["/salud", "Qué se aplicó"],
+      ["/salud", "Qué vas a registrar"],
+      ["/leche", "Leche del día"],
       ["/peso", "¿A qué animal"],
       ["/cuenta", "Qué falta subir"],
       ["/ganado/ficha?id=x", "no existe"],
@@ -102,7 +103,8 @@ test.describe("sin internet", () => {
     await page.getByRole("radio", { name: /En grupo/ }).click();
     await page.getByRole("button", { name: /Luna$/ }).click();
     await page.getByRole("button", { name: /Canela$/ }).click();
-    await page.getByRole("radio", { name: /Desparasitación/ }).click();
+    await page.getByRole("radio", { name: /Desparasitación y vitaminas/ }).click();
+    await page.getByRole("radio", { name: "Solo desparasitante" }).click();
     await page.fill("#producto", "Ivermectina 1%");
     await page.getByRole("button", { name: "30 días" }).click();
     await page.getByRole("button", { name: /Guardar en/ }).click();
@@ -116,6 +118,52 @@ test.describe("sin internet", () => {
     await page.waitForURL(/salud\?animal=.*categoria=vacunacion/);
     await expect(page.getByText("Animal: Luna")).toBeVisible();
     await expect(page.getByRole("radio", { name: /Vacunación/ })).toHaveAttribute("aria-checked", "true");
+  });
+
+  test("Mejora: preñez con parto automático, vaca por parir primero y leche diaria con Excel por mes", async ({ page }) => {
+    await registrar(page, { modo: "inventario", nombre: "Luna", categoria: "Vaca", foto: "luna" });
+
+    // Preñez: monta hace 275 días → parto en 8 días → máxima prioridad
+    const monta = new Date();
+    monta.setDate(monta.getDate() - 275);
+    const f = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    await page.goto("/salud");
+    await page.getByRole("radio", { name: /Preñez/ }).click();
+    await page.getByRole("button", { name: /Luna$/ }).click();
+    await page.fill("#toro", "Tornado");
+    await page.fill("#fmonta", f(monta));
+    await expect(page.getByText("Faltan 8 días")).toBeVisible();
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText("Preñez registrada en Luna");
+
+    await page.goto("/");
+    await expect(page.locator("section[aria-labelledby=alertas] li").first()).toContainText("Luna: ¡POR PARIR!");
+    await expect(page.getByText("Vacas preñadas (1)")).toBeVisible();
+
+    // Leche: hoy 15 L a 0,45; ayer 10 L con el precio ya precargado
+    await page.goto("/leche");
+    await page.fill("#litros", "15");
+    await page.fill("#precio", "0,45");
+    await expect(page.getByText(/Total del día: .*6,75/)).toBeVisible();
+    await page.getByRole("button", { name: "Guardar leche" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText(/Guardado\. .*15 litros × .*0,45 = .*6,75/);
+
+    const ayer = new Date();
+    ayer.setDate(ayer.getDate() - 1);
+    await page.fill("#fleche", f(ayer));
+    await expect(page.locator("#precio")).toHaveValue("0,45");
+    await page.fill("#litros", "10");
+    await page.getByRole("button", { name: "Guardar leche" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText("10 litros");
+
+    const [descarga] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Descargar Excel de leche" }).click(),
+    ]);
+    const libro = XLSX.readFile(await descarga.path());
+    const totales = libro.SheetNames.map((n) => XLSX.utils.sheet_to_json<Record<string, unknown>>(libro.Sheets[n]).at(-1)!);
+    expect(totales.every((t) => t.Fecha === "TOTAL DEL MES")).toBe(true);
+    expect(totales.reduce((s, t) => s + Number(t.Litros), 0)).toBe(25);
   });
 
   test("Fase 4: peso con 2 fotos y vara, báscula, gráfica y Excel por hojas", async ({ page }) => {

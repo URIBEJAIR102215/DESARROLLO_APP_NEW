@@ -1,6 +1,6 @@
 "use client";
 
-import { HeartPulse, House, PawPrint, Scale } from "lucide-react";
+import { HeartPulse, House, Milk, PawPrint, Scale } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,9 +9,10 @@ const TABS = [
   { href: "/peso", label: "Peso IA", Icon: Scale },
   { href: "/ganado", label: "Ganado", Icon: PawPrint },
   { href: "/salud", label: "Salud", Icon: HeartPulse },
+  { href: "/leche", label: "Leche", Icon: Milk },
 ] as const;
 
-/** Barra inferior fija con las 4 pestañas. Íconos grandes + palabra corta. */
+/** Barra inferior fija con las 5 pestañas. Íconos grandes + palabra corta. */
 export function BottomNav() {
   const pathname = usePathname();
   return (
@@ -19,7 +20,7 @@ export function BottomNav() {
       aria-label="Secciones"
       className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-pasto-900 bg-white pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="mx-auto grid max-w-lg grid-cols-4">
+      <ul className="mx-auto grid max-w-lg grid-cols-5">
         {TABS.map(({ href, label, Icon }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (
