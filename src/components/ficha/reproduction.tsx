@@ -10,6 +10,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { formatDateEC, todayISO } from "@/lib/dates/dates";
 import { getDB } from "@/lib/db/dexie";
 import { saveRecord } from "@/lib/db/repository";
+import { estimateBirth } from "@/lib/db/repro";
 import type { ReproEventType } from "@/lib/db/types";
 import { Empty, Section, SectionButton } from "./section";
 
@@ -21,8 +22,9 @@ export const REPRO_LABEL: Record<ReproEventType, string> = {
 };
 
 /**
- * Control reproductivo (separado de las vacunas). La fecha estimada de
- * parto la escribe el usuario o su veterinario: la app no la calcula sola.
+ * Control reproductivo (separado de las vacunas). En un servicio, si no se
+ * escribe la fecha estimada de parto, se calcula con 283 días de gestación.
+ * Lo más rápido para registrar una preñez es Salud → Preñez.
  */
 export function ReproductionSection({ animalId }: { animalId: string }) {
   const rows = useLiveQuery(
@@ -52,7 +54,7 @@ export function ReproductionSection({ animalId }: { animalId: string }) {
       event_type: type,
       event_date: date,
       bull_name_or_id: bull.trim() || null,
-      estimated_birth_date: birth || null,
+      estimated_birth_date: birth || (type === "servicio_inseminacion" ? estimateBirth(date) : null),
       calf_id: null,
       notes: notes.trim() || null,
     });
@@ -112,7 +114,11 @@ export function ReproductionSection({ animalId }: { animalId: string }) {
           </Field>
         )}
         {showBirth && (
-          <Field label="Fecha estimada de parto (opcional)" htmlFor="fparto" hint="La que te indique tu veterinario.">
+          <Field
+            label="Fecha estimada de parto (opcional)"
+            htmlFor="fparto"
+            hint={type === "servicio_inseminacion" && date ? `Si la dejas vacía se calcula sola: ${formatDateEC(estimateBirth(date))}.` : "La que te indique tu veterinario."}
+          >
             <input id="fparto" type="date" min={date} value={birth} onChange={(e) => setBirth(e.target.value)} className={inputClass} />
           </Field>
         )}

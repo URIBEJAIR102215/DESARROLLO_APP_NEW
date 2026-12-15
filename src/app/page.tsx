@@ -8,6 +8,7 @@ import { AnimalCard } from "@/components/animal-card";
 import { AppShell } from "@/components/app-shell";
 import { AlertsList } from "@/components/home/alerts-list";
 import { FarmCalendar, type CalendarEvent } from "@/components/home/calendar";
+import { PregnantCows } from "@/components/home/pregnant";
 import { VisualSearch } from "@/components/home/visual-search";
 import { Choice, inputClass } from "@/components/ui/field";
 import { buildAlerts, worstLevelByAnimal, type AlertLevel } from "@/lib/alerts/alerts";
@@ -193,6 +194,7 @@ export default function Inicio() {
       </section>
 
       <AlertsList alerts={alerts} />
+      <PregnantCows alerts={alerts} today={today} />
       <FarmCalendar events={events} />
     </AppShell>
   );

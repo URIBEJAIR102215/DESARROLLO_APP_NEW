@@ -50,11 +50,37 @@ describe("semáforo", () => {
 
   it("parto estimado mientras no se registre el parto", () => {
     const repro: ReproductiveEvent[] = [
-      { ...base, id: "r1", animal_id: "a", event_type: "confirmacion_gestacion", event_date: "2026-05-01", estimated_birth_date: "2026-12-16" },
+      { ...base, id: "r1", animal_id: "a", event_type: "confirmacion_gestacion", event_date: "2026-05-01", estimated_birth_date: "2027-02-16" },
     ];
-    expect(buildAlerts([animal("a", "Luna")], [], repro, today)[0]).toMatchObject({ kind: "parto", level: "amarillo" });
+    expect(buildAlerts([animal("a", "Luna")], [], repro, today)[0]).toMatchObject({ kind: "parto", level: "verde", priority: false });
     repro.push({ ...base, id: "r2", animal_id: "a", event_type: "parto", event_date: "2026-12-12" });
     expect(buildAlerts([animal("a", "Luna")], [], repro, today)).toHaveLength(0);
+  });
+
+  it("vaca por parir (15 días o menos): máxima prioridad, antes que cualquier urgente", () => {
+    const repro: ReproductiveEvent[] = [
+      { ...base, id: "r1", animal_id: "b", event_type: "servicio_inseminacion", event_date: "2026-03-10", estimated_birth_date: "2026-12-27" },
+    ];
+    const alerts = buildAlerts(
+      [animal("a", "Luna"), animal("b", "Canela")],
+      [health({ id: "h", animal_id: "a", event_date: "2026-11-01", next_due_date: "2026-12-01" })],
+      repro,
+      today,
+    );
+    expect(alerts.map((a) => a.animal_name)).toEqual(["Canela", "Luna"]);
+    expect(alerts[0]).toMatchObject({ kind: "parto", level: "rojo", priority: true, label: "Por parir: vigílala" });
+    // 16 días antes todavía no es prioridad
+    expect(buildAlerts([animal("b", "Canela")], [], repro, "2026-12-11")[0].priority).toBe(false);
+  });
+
+  it("2.ª dosis: la alerta dice que toca la vitamina", () => {
+    const [a] = buildAlerts(
+      [animal("a", "Luna")],
+      [health({ id: "h", animal_id: "a", event_date: "2026-12-10", next_due_date: "2026-12-17", next_category: "vitaminas" })],
+      [],
+      today,
+    );
+    expect(a).toMatchObject({ category: "vitaminas", label: "Vitaminas (2.ª dosis)", level: "amarillo" });
   });
 
   it("tiempo de retiro vigente", () => {

@@ -1,7 +1,8 @@
 /**
  * Semáforo de alertas. Se calcula SOLO con lo que el usuario registró
- * (next_due_date de salud y estimated_birth_date de reproducción).
- * La app nunca inventa fechas veterinarias.
+ * (next_due_date de salud y estimated_birth_date de reproducción, que sale
+ * de la fecha de monta que anotó el usuario). La app nunca inventa
+ * intervalos de vacunas ni desparasitación.
  */
 import { addToISODate, daysBetween } from "@/lib/dates/dates";
 import type { Animal, HealthCategory, HealthRecord, ISODate, ReproductiveEvent } from "@/lib/db/types";
@@ -37,7 +38,15 @@ export interface FarmAlert {
   label: string;
   /** Registro que originó la alerta */
   source_id: string;
+  /** Máxima prioridad: vaca por parir que hay que vigilar */
+  priority?: boolean;
 }
+
+/**
+ * Días antes del parto estimado desde los que la vaca pasa a máxima
+ * prioridad (el parto real puede adelantarse unos 10 días).
+ */
+export const BIRTH_WATCH_DAYS = 15;
 
 const LEVEL_ORDER: Record<AlertLevel, number> = { rojo: 0, amarillo: 1, verde: 2 };
 
@@ -70,6 +79,8 @@ export function buildAlerts(
   for (const h of latest.values()) {
     if (!h.next_due_date || h.completed_at) continue;
     const animal = active.get(h.animal_id)!;
+    // Si lo que toca es otra cosa (la vitamina de la 2.ª dosis), la alerta habla de eso
+    const next = h.next_category ?? h.category;
     alerts.push({
       id: `salud-${h.id}`,
       kind: "salud",
@@ -77,8 +88,8 @@ export function buildAlerts(
       date: h.next_due_date,
       animal_id: h.animal_id,
       animal_name: animal.name,
-      category: h.category,
-      label: HEALTH_LABELS[h.category],
+      category: next,
+      label: h.next_category ? `${HEALTH_LABELS[next]} (2.ª dosis)` : HEALTH_LABELS[next],
       source_id: h.id,
     });
   }
@@ -95,20 +106,29 @@ export function buildAlerts(
     if (!withBirth) continue;
     const calved = events.some((e) => e.event_type === "parto" && e.event_date >= withBirth.event_date);
     if (calved) continue;
+    const due = withBirth.estimated_birth_date!;
+    // Desde 15 días antes del parto (o si ya pasó la fecha): máxima prioridad
+    const watch = daysBetween(today, due) <= BIRTH_WATCH_DAYS;
     alerts.push({
       id: `parto-${withBirth.id}`,
       kind: "parto",
-      level: classifyDue(withBirth.estimated_birth_date!, today),
-      date: withBirth.estimated_birth_date!,
+      level: watch ? "rojo" : classifyDue(due, today),
+      date: due,
       animal_id: animalId,
       animal_name: active.get(animalId)!.name,
       category: "parto",
-      label: "Parto estimado",
+      label: watch ? "Por parir: vigílala" : "Parto estimado",
       source_id: withBirth.id,
+      priority: watch,
     });
   }
 
-  return alerts.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || a.date.localeCompare(b.date));
+  return alerts.sort(
+    (a, b) =>
+      Number(!!b.priority) - Number(!!a.priority) ||
+      LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] ||
+      a.date.localeCompare(b.date),
+  );
 }
 
 /** Peor nivel de un animal (para filtrar por urgencia). null si no tiene alertas. */

@@ -1,10 +1,10 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { Baby, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { AlertLevel, FarmAlert } from "@/lib/alerts/alerts";
-import { formatDateEC } from "@/lib/dates/dates";
+import { daysBetween, formatDateEC, todayISO } from "@/lib/dates/dates";
 
 const STYLE: Record<AlertLevel, { box: string; dot: string; word: string }> = {
   rojo: { box: "border-alerta-700 bg-alerta-100 text-alerta-900", dot: "bg-alerta-500", word: "URGENTE" },
@@ -17,10 +17,34 @@ const STYLE: Record<AlertLevel, { box: string; dot: string; word: string }> = {
  * Las de salud abren Salud con el animal y la categoría ya elegidos (1 toque);
  * las de parto abren la ficha.
  */
-function AlertRow({ a }: { a: FarmAlert }) {
+function AlertRow({ a, today }: { a: FarmAlert; today: string }) {
   const s = STYLE[a.level];
   const href =
     a.kind === "salud" ? `/salud?animal=${a.animal_id}&categoria=${a.category}` : `/ganado/ficha?id=${a.animal_id}`;
+  if (a.priority) {
+    // Vaca por parir: máxima prioridad, se ve distinta a todo lo demás
+    const d = daysBetween(today, a.date);
+    const when = d > 1 ? `faltan ${d} días` : d === 1 ? "falta 1 día" : d === 0 ? "es hoy" : `pasó hace ${-d} ${d === -1 ? "día" : "días"}`;
+    return (
+      <li>
+        <Link
+          href={href}
+          className="flex min-h-20 items-center gap-3 rounded-2xl border-4 border-alerta-900 bg-alerta-700 px-3 py-3 text-white shadow-lg active:scale-[0.98]"
+        >
+          <Baby aria-hidden className="size-9 shrink-0" strokeWidth={2.5} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-xl font-bold">
+              {a.animal_name}: ¡POR PARIR!
+            </span>
+            <span className="block text-base font-bold">
+              Vigílala. Parto estimado {formatDateEC(a.date)} ({when}).
+            </span>
+          </span>
+          <ChevronRight aria-hidden className="size-7 shrink-0" strokeWidth={2.5} />
+        </Link>
+      </li>
+    );
+  }
   return (
     <li>
       <Link
@@ -45,6 +69,7 @@ function AlertRow({ a }: { a: FarmAlert }) {
 /** Semáforo: rojos y amarillos siempre visibles; los verdes se despliegan. */
 export function AlertsList({ alerts }: { alerts: FarmAlert[] }) {
   const [showGreen, setShowGreen] = useState(false);
+  const today = todayISO();
   const hot = alerts.filter((a) => a.level !== "verde");
   const green = alerts.filter((a) => a.level === "verde");
   const red = hot.filter((a) => a.level === "rojo").length;
@@ -69,7 +94,7 @@ export function AlertsList({ alerts }: { alerts: FarmAlert[] }) {
       ) : (
         <>
           {hot.length > 0 ? (
-            <ul className="flex flex-col gap-2">{hot.map((a) => <AlertRow key={a.id} a={a} />)}</ul>
+            <ul className="flex flex-col gap-2">{hot.map((a) => <AlertRow key={a.id} a={a} today={today} />)}</ul>
           ) : (
             <p className="rounded-2xl bg-pasto-100 p-3 text-lg font-bold text-pasto-900">Nada urgente esta semana.</p>
           )}
@@ -83,7 +108,7 @@ export function AlertsList({ alerts }: { alerts: FarmAlert[] }) {
               {showGreen ? "Ocultar los que están al día" : `Ver ${green.length} al día`}
             </button>
           )}
-          {showGreen && <ul className="flex flex-col gap-2">{green.map((a) => <AlertRow key={a.id} a={a} />)}</ul>}
+          {showGreen && <ul className="flex flex-col gap-2">{green.map((a) => <AlertRow key={a.id} a={a} today={today} />)}</ul>}
         </>
       )}
       {red > 0 && <span className="sr-only">{red} alertas urgentes</span>}
