@@ -1,6 +1,9 @@
-# Plan: roles (`dueno` / `empleado`) y mejoras
+# Plan: roles (`dueno` / `empleado`) y mejoras. COMPLETADO
 
-Creado en la Fase 0 y actualizado en las Fases 1 a 5, el 20-dic-2026. Rama `feat/roles-y-mejoras`, creada desde `0f6d1a8`
+> **Estado: completado el 20-dic-2026** (Fases 0 a 6). Queda como registro de lo que se decidió y de dónde está cada
+> cosa. Lo único que falta es la prueba contra un Supabase real: `DEPLOY.md`, sección 2.
+
+Creado en la Fase 0 y actualizado en las Fases 1 a 6, el 20-dic-2026. Rama `feat/roles-y-mejoras`, creada desde `0f6d1a8`
 (rama local `mejora-auditoria-ux`), que es `main` más el rediseño visual.
 
 | Fase | Estado |
@@ -11,12 +14,10 @@ Creado en la Fase 0 y actualizado en las Fases 1 a 5, el 20-dic-2026. Rama `feat
 | 3. Control de acceso por rol en la interfaz | Hecha en el repo. Probada con el esquema real en un PostgreSQL local, **no en Supabase** |
 | 4. Búsqueda, Peso IA y registro de animales | Hecha en el repo. Probada con el esquema real en un PostgreSQL local, **no en Supabase** |
 | 5. Salud: productos con costo por ml, vacunas y preñez | Hecha en el repo. Probada con el esquema real en un PostgreSQL local, **no en Supabase** |
-| 6 en adelante | Pendientes. Cada una espera confirmación |
+| 6. Cierre y verificación | Hecha: revisión de llaves y fugas, Leche, pruebas y `DEPLOY.md` |
 
-**Qué está confirmado y qué es propuesta.** La sección 1 describe la app de hoy. La sección 2.1 es lo que ya está en
-`supabase/schema.sql` y la 2.2 lo que ya hace la app. En la sección 5, lo que sigue después de la Fase 4 son propuestas: los ajustes
-salen de problemas encontrados al revisar el código. Si los que tienes en mente son otros, cambia también la
-lista de archivos de esa fase.
+**Cómo leerlo.** La sección 1 describe la app como estaba al empezar. La 2.1 es lo que está en `supabase/schema.sql` y
+la 2.2 lo que hace la app. La sección 5 lista lo hecho en cada fase; lo que no se hizo está marcado como propuesta.
 
 ## 1. Cómo estaba al empezar
 
@@ -308,9 +309,25 @@ Archivos nuevos: `src/lib/db/productos.ts`, `src/lib/salud/vacunas.ts`, `src/lib
 
 `vitest.config.mts`, `playwright.config.ts`, `package.json` y `AGENTS.md`. No hacen falta librerías nuevas.
 
-## 6. Por confirmar antes de la Fase 6
+### Fase 6: cierre y verificación (hecha)
 
-1. **Contenido de la Fase 6.** Propuestas pendientes: guardar el grupo todo o nada, Responsable automático y respaldo en
-   archivo (protege los datos `Sin respaldo`).
-2. **Vacunas:** Ecuador dejó de vacunar contra la fiebre aftosa en enero de 2026. Sigue en la lista para registrar
-   vacunas pasadas; se puede quitar en `src/lib/salud/vacunas.ts`.
+- **Llaves:** no hay ninguna `service_role` ni `sb_secret_` en `src/`, `.env.example` ni en el build (`.next/static`). La
+  única coincidencia en el build es el código de `@supabase/supabase-js`, que revisa el prefijo de la llave que recibe.
+- **Dinero y empleado:** el precio de leche, sus totales y su Excel; el precio de compra; los gastos; y el precio del
+  frasco y el costo de salud solo se muestran y se guardan con rol `dueno`. Lo protegen tres capas: la pantalla,
+  `saveRecord` (rechaza `TABLAS_FINANCIERAS`) y RLS en la nube (`pruebas_roles.sql`). La descarga del empleado nunca pide
+  esas tablas.
+- **Leche** respecto a `0f6d1a8`: mismo diseño y mismos campos. Solo cambió el aislamiento (el empleado no ve precio,
+  total del día, resumen del mes, lista de días ni Excel), los datos salen de `registros_leche` + `precios_leche`, y el
+  dueño ve una línea más en la ayuda del precio ("El de este día rige desde el ...").
+- **Pruebas nuevas:** aislamiento en Salud (`tests/salud-productos.test.ts` y `e2e/roles.spec.ts`). Ya estaban: fórmula y
+  foto fija del costo, edades de Preñez, ordenamiento (`tests/ordenar.test.ts`), aislamiento por rol y cola de
+  solicitudes sin señal (`tests/pull.test.ts`).
+- `DEPLOY.md` sección 2: SQL, cuenta de dueño, empleado de prueba y PC + celular con túnel HTTPS.
+
+## 6. Propuestas que quedan (opcionales)
+
+1. Guardar el registro en grupo todo o nada y llenar Responsable con el nombre del usuario.
+2. Respaldo en archivo para los datos `Sin respaldo`.
+3. Vacunas: Ecuador dejó de vacunar contra la fiebre aftosa en enero de 2026. Sigue en la lista para registrar vacunas
+   pasadas; se quita en `src/lib/salud/vacunas.ts`.

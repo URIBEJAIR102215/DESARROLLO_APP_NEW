@@ -7,6 +7,8 @@ import { buscarProducto, costoAplicado, guardarPrecio, precioVigente, ultimaApli
 import { registerMating, validateMating } from "@/lib/db/repro";
 import { EDAD_MIN_HEMBRA_MESES, EDAD_MIN_TORO_MESES, hembraReproductiva, mesesCumplidos, toroElegible } from "@/lib/salud/elegibles";
 import { VACUNAS } from "@/lib/salud/vacunas";
+import { saveRecord } from "@/lib/db/repository";
+import { DUENO, EMPLEADO, usar } from "./fake-cloud";
 
 let db: GanaderiaDB;
 const photo = { blob: new Blob(["x"]), thumbnail: new Blob(["t"]), takenAt: null, originalSize: 1 };
@@ -95,6 +97,31 @@ describe("costo por ml", () => {
     // La vacuna no entra al catálogo de costos
     await registerHealth({ animalIds: [a.id], category: "vacunacion", product_name: VACUNAS[1], event_date: "2026-12-10" }, db);
     expect(await db.productos_salud.count()).toBe(2);
+  });
+});
+
+describe("aislamiento por rol", () => {
+  it("el empleado no lee precios ni congela costos aunque hubiera uno en su teléfono", async () => {
+    usar(DUENO);
+    const a = await registerAnimal({ mode: "inventario", name: "Luna", category: "vaca", photo }, db);
+    const [h] = await registerHealth(
+      { animalIds: [a.id], category: "desparasitacion", product_name: "Ivermectina", event_date: "2026-12-10", producto: { ml_aplicados: 10, ml_frasco: 50, precio_frasco: 10 } },
+      db,
+    );
+    await db.costos_salud.clear();
+    usar(EMPLEADO);
+    try {
+      expect(await precioVigente(h.producto_id!, undefined, db)).toBeUndefined();
+      await registerHealth(
+        { animalIds: [a.id], category: "desparasitacion", product_name: "Ivermectina", event_date: "2026-12-11", producto: { ml_aplicados: 10 } },
+        db,
+      );
+      expect(await db.costos_salud.count()).toBe(0);
+      await expect(guardarPrecio(h.producto_id!, 5, 50, "2026-12-11", db)).rejects.toThrow(/dueño/);
+      await expect(saveRecord("precios_productos_salud", { producto_id: h.producto_id!, precio_frasco: 1, ml_frasco: 1, vigente_desde: "2026-12-11" }, db)).rejects.toThrow(/dueño/);
+    } finally {
+      usar(null);
+    }
   });
 });
 

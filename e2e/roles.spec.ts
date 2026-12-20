@@ -88,7 +88,25 @@ test("empleado: registra leche y pide una baja sin señal, sin ver dinero", asyn
   await page.fill("#fecha-edad", "4");
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await page.waitForURL(/ficha/);
+  const ficha = page.url();
   await expect(page.getByText("Gastos")).toHaveCount(0);
+
+  // Salud: producto, ml y lote, sin precio ni costo
+  await page.goto("/salud");
+  await page.getByRole("radio", { name: "Desparasitación y Vitamina" }).click();
+  await page.getByRole("button", { name: /Luna$/ }).click();
+  await page.getByRole("radio", { name: "Solo desparasitante" }).click();
+  await page.fill("#producto", "Ivermectina 1%");
+  await page.fill("#producto-ml", "10");
+  await page.getByText("Adicional: ml del frasco").click();
+  await page.fill("#producto-frasco", "500");
+  await page.fill("#lote", "L-1");
+  await expect(page.locator("main")).not.toContainText(/\$|precio|costo/i);
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByText("Guardado", { exact: true })).toBeVisible();
+  await page.goto(ficha);
+  await expect(page.getByText("Ivermectina 1%, 10 ml, lote L-1")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/\$|precio|costo/i);
 
   await expect(page.getByText("Eliminar definitivamente")).toHaveCount(0);
   await page.getByRole("button", { name: "Solicitar baja" }).click();

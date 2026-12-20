@@ -3,8 +3,9 @@
 > **Cómo usar este archivo:** Claude Code lo lee solo. Si usas otra IA, pégalo como primer mensaje y pídele:
 > "Lee esto completo, dime en 5 líneas lo que entendiste, pregúntame en qué FASE estamos y trabaja SOLO esa fase."
 
-> **ESTADO ACTUAL (14-dic-2026):** Las 5 fases están hechas, cada una en su PR (#1 a #5, encadenados: se fusionan en orden).
-> Lo que sigue son mejoras; cada una con su rama `mejora-<nombre>` y su PR.
+> **ESTADO ACTUAL (20-dic-2026):** Las 5 fases están hechas (PR #1 a #5). Encima, la rama `feat/roles-y-mejoras` trae
+> roles dueño/empleado, Peso IA como calculadora, registro único de animales y Salud con costo por ml
+> (`docs/PLAN_ROLES_Y_MEJORAS.md`, completado). Falta probarla contra un Supabase real (`DEPLOY.md`, sección 2).
 
 @AGENTS.md
 

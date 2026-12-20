@@ -3,7 +3,8 @@
 Esta guía lleva la app desde el repositorio hasta un link `https://...` que se instala en el celular.
 Todo sale gratis con los planes free de Supabase y Vercel. Tiempo aproximado: 30–40 minutos la primera vez.
 
-> Revisado el 14-dic-2026 contra la documentación de Supabase y probado con `npm run build` + `npm run e2e`.
+> Revisado el 20-dic-2026 (roles, costos de salud y preñez) y probado con `npm run check`, `npm run e2e` y el esquema real
+> en un PostgreSQL 18 local. **Todavía no se ha probado contra un proyecto real de Supabase**: la sección 2 es esa prueba.
 > Los menús de Supabase y Vercel cambian seguido: si un nombre no coincide, busca la opción parecida.
 
 ## 0. Antes de empezar
@@ -43,7 +44,7 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
      ```
 
      Si alguna plantilla deja el link, el usuario puede entrar por ahí y en iPhone eso abre Safari en vez de la app.
-   - Authentication → URL Configuration → **Site URL**: pon el link de Vercel cuando lo tengas (paso 2).
+   - Authentication → URL Configuration → **Site URL**: pon el link de Vercel cuando lo tengas (sección 3).
 4. **Correo para usuarios reales (importante):** el servidor de correo que trae Supabase **solo envía a miembros del
    equipo del proyecto y máximo 2 correos por hora**. Sirve para probar tú, pero no para el ganadero.
    Antes de entregarla, configura un SMTP propio en Authentication → Emails → SMTP Settings (Resend, Brevo, etc.
@@ -74,7 +75,62 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
 `npm run build && npm start`. En **Respaldo** entra con tu correo (uno del equipo del proyecto), escribe el código
 y toca *Subir ahora*. En Supabase → Table Editor deben aparecer tus animales y en Storage → `fotos` sus fotos.
 
-## 2. Vercel (el link público)
+## 2. Prueba de punta a punta: PC y celular con túnel HTTPS
+
+Esto prueba dueño y empleado en dos aparatos antes de publicar. El celular necesita `https` (cámara y modo sin internet),
+por eso se usa un túnel. Hazlo con los pasos 1.1 a 1.5 ya listos.
+
+1. **Esquema:** SQL Editor → pega TODO `supabase/schema.sql` → Run, aunque ya lo hayas corrido: las Fases 4 y 5 agregaron
+   `animals.nacimiento_aprox`, el origen `compra`, `reproductive_events.metodo_servicio`, la foto fija de precio en
+   `costos_salud` y los permisos del catálogo de salud. Luego, en otra consulta, `supabase/pruebas_roles.sql` → Run →
+   debe decir "Todas las pruebas de roles pasaron".
+2. **Correos de prueba:** necesitas dos correos, uno para ti (dueño) y otro para el empleado. Con el correo que trae
+   Supabase, los dos deben ser miembros del equipo del proyecto (Organization → Team → Invite) y llegan máximo 2 por hora.
+   Si no, configura el SMTP del paso 1.4.
+3. **App en la PC, versión de producción:** copia `.env.example` a `.env.local` con tus dos llaves y corre:
+
+   ```bash
+   npm run build
+   npm start          # queda en http://localhost:3000
+   ```
+
+   Usa `npm start` y no `npm run dev`: con `dev` no hay modo sin internet y Next bloquea pedidos que llegan por el túnel.
+4. **Túnel HTTPS** (otra terminal). Con Cloudflare, gratis y sin cuenta:
+
+   ```bash
+   winget install --id Cloudflare.cloudflared   # solo la primera vez (Windows)
+   cloudflared tunnel --url http://localhost:3000
+   ```
+
+   Muestra un link `https://algo.trycloudflare.com`. Cambia cada vez que lo abres. Ese link solo sirve mientras la PC y la
+   terminal sigan abiertas. No hace falta ponerlo en Supabase, porque se entra con código y no con link.
+5. **Tu cuenta de dueño (en la PC):** abre `http://localhost:3000` → *Soy el dueño* → tu correo → código. Dirá que no estás
+   en ninguna hacienda. En SQL Editor:
+
+   ```sql
+   select private.crear_hacienda('tu-correo@ejemplo.com', 'Hacienda La Esperanza');
+   ```
+
+   Vuelve a la app y toca *Comprobar*: debe decir "Dueño de La Esperanza". Si ese navegador ya tenía datos `Sin respaldo`,
+   pregunta si los vinculas.
+6. **Invitar al empleado:** *Respaldo > Empleados > Invitar empleado* → nombre → *Crear código*. Anota el código
+   (un solo uso, vence en 7 días).
+7. **Empleado en el celular:** abre el link del túnel → *Soy empleado* → el código → el otro correo → su código. Debe ver
+   el ganado del dueño y en *Respaldo* "Empleado de La Esperanza".
+8. **Validar la sincronización** (en cada paso toca *Respaldo > Subir ahora* en el aparato que guardó):
+
+   | Quién | Qué hace | Qué debe pasar |
+   |---|---|---|
+   | Dueño (PC) | Registra una vaca con foto y, en Salud, un desparasitante con 10 ml, 500 ml del frasco y precio 40 | En la ficha: "Costo: $0,80". En Table Editor, `costos_salud` tiene `costo_total` 0.80, `precio_frasco` 40 y `ml_frasco` 500 |
+   | Empleado (celular) | Ve la vaca, registra el mismo producto (se sugieren la dosis y los ml) y litros de leche | No aparece ningún precio, costo, total de leche ni Excel de leche. En la nube el costo de su aplicación sale solo |
+   | Empleado | Pone modo avión, pide la baja de un animal y quita el modo avión | Queda "Pendiente de subir" y luego "En revisión" |
+   | Dueño | Abre Inicio | Ve la solicitud, la aprueba y el animal deja de contar como activo en los dos aparatos |
+
+   En el celular del empleado no debe aparecer nada con `$`. El Table Editor de Supabase muestra todo porque entra como
+   administrador: la prueba de que un empleado no lee dinero en la nube es `pruebas_roles.sql` (paso 2.1).
+9. Al terminar, cierra la terminal del túnel. Para dejar de usar el empleado de prueba: *Respaldo > Empleados* → desactivarlo.
+
+## 3. Vercel (el link público)
 
 1. Vercel → **Add New → Project** → importa `DESARROLLO_APP_NEW` desde GitHub.
 2. Framework: **Next.js** (lo detecta solo). Build Command y Output: déjalos por defecto.
@@ -91,7 +147,7 @@ y toca *Subir ahora*. En Supabase → Table Editor deben aparecer tus animales y
 **Alternativa Netlify:** Add new site → Import from Git → mismas dos variables → Deploy. Netlify detecta Next.js
 con su runtime oficial. No la probamos en este proyecto: Vercel es la opción recomendada.
 
-## 3. Comprobar que quedó bien (5 minutos)
+## 4. Comprobar que quedó bien (5 minutos)
 
 En el celular, con datos móviles:
 
@@ -101,14 +157,14 @@ En el celular, con datos móviles:
 4. Quita el modo avión: el indicador "N por subir" baja a 0 en menos de un minuto (con sesión iniciada).
 5. En Peso IA toca *Abrir cámara con silueta*: debe pedir permiso de cámara (solo funciona con `https`).
 
-## 4. Instalar en el celular
+## 5. Instalar en el celular
 
 - **Android (Chrome):** menú ⋮ → **Instalar app** (o "Agregar a pantalla principal").
 - **iPhone (Safari):** botón Compartir → **Agregar a pantalla de inicio**. En iPhone tiene que ser Safari.
 
 Queda con ícono propio y abre a pantalla completa, sin barra del navegador.
 
-## 5. Actualizaciones
+## 6. Actualizaciones
 
 - Fusionar un PR a `main` → Vercel publica solo.
 - El service worker se actualiza solo: la próxima vez que el teléfono abra la app con señal baja la versión nueva.
@@ -117,7 +173,7 @@ Queda con ícono propio y abre a pantalla completa, sin barra del navegador.
   Así se copia la leche que subió la versión anterior. Quien ya tenía sesión debe abrir Respaldo y tocar *Continuar*.
 - Si se cambia `supabase/schema.sql`, corre el archivo otra vez en el SQL Editor **antes** de fusionar (el PR lo avisa).
 
-## 6. Si algo sale mal
+## 7. Si algo sale mal
 
 | Síntoma | Causa probable | Qué hacer |
 |---|---|---|
@@ -127,4 +183,6 @@ Queda con ícono propio y abre a pantalla completa, sin barra del navegador.
 | Respaldo muestra un error de permisos o de "row-level security" | `schema.sql` no se corrió completo, o la cuenta no tiene hacienda | Córrelo otra vez, revisa el paso 1.6 y toca *Reintentar lo que falló* |
 | Se ve una versión vieja | Caché del service worker | Cierra y abre la app; en PC, Ctrl+Shift+R |
 | La cámara no abre | Sitio sin `https` o permiso negado | Usa el link de Vercel; revisa permisos del navegador |
+| El link del túnel no abre o da error 502 | `npm start` no está corriendo o se cerró la terminal | Vuelve a correr los dos comandos del paso 2.3 y 2.4 |
+| El empleado no ve el ganado | La invitación se canjeó con otro correo o el dueño no subió | *Subir ahora* en el dueño y luego en el empleado |
 | Una versión nueva salió mal | | Vercel → Deployments → la anterior → **Promote to Production** |
