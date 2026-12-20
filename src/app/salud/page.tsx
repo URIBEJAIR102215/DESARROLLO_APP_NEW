@@ -11,6 +11,7 @@ import { QuickAddAnimal } from "@/components/salud/quick-add-animal";
 import { SelectAnimals } from "@/components/salud/select-animals";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Choice, Field, inputClass } from "@/components/ui/field";
+import { useRol } from "@/lib/auth/session";
 import { addToISODate, daysBetween, defaultEventDate, formatDateEC, todayISO } from "@/lib/dates/dates";
 import { getDB } from "@/lib/db/dexie";
 import { NEXT_DUE_PRESETS, registerDeworm, registerHealth, type DewormMode } from "@/lib/db/health";
@@ -62,6 +63,7 @@ function SaludForm() {
   const [matingDate, setMatingDate] = useState("");
   const [responsible, setResponsible] = useState("");
   const [cost, setCost] = useState("");
+  const dueno = useRol() === "dueno"; // los costos son solo del dueño
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -119,7 +121,7 @@ function SaludForm() {
         next_due_date: nextDue || null,
         notes,
         photo,
-        cost_per_animal: moneyOrNull(cost),
+        cost_per_animal: dueno ? moneyOrNull(cost) : null,
       };
       if (category === "vacunacion") {
         await registerHealth({ ...common, category: "vacunacion", product_name: product });
@@ -371,14 +373,16 @@ function SaludForm() {
           )}
 
           <details className="tarjeta px-4 py-3">
-            <summary className="min-h-12 cursor-pointer content-center text-base font-semibold">Más datos: responsable, costo, notas</summary>
+            <summary className="min-h-12 cursor-pointer content-center text-base font-semibold">{dueno ? "Más datos: responsable, costo, notas" : "Más datos: responsable, notas"}</summary>
             <div className="mt-3 flex flex-col gap-4">
               <Field label="Responsable" htmlFor="resp" hint="Quién aplicó el producto.">
                 <input id="resp" value={responsible} onChange={(e) => setResponsible(e.target.value)} className={inputClass} />
               </Field>
-              <Field label={group ? "Costo por animal (USD)" : "Costo (USD)"} htmlFor="costo" hint="Se suma a los gastos de cada animal.">
-                <input id="costo" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} className={inputClass} />
-              </Field>
+              {dueno && (
+                <Field label={group ? "Costo por animal (USD)" : "Costo (USD)"} htmlFor="costo" hint="Se suma a los gastos de cada animal.">
+                  <input id="costo" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} className={inputClass} />
+                </Field>
+              )}
               <Field label="Observaciones" htmlFor="obs">
                 <textarea id="obs" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className={`${inputClass} py-3`} />
               </Field>

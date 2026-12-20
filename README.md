@@ -24,6 +24,7 @@ src/app/                     Rutas (App Router)
   ~offline/                  Pantalla de respaldo sin conexión
 src/components/              Interfaz: app-shell, barra inferior, ficha/, home/, ui/ (botones, campos, hojas)
 src/lib/db/                  Dexie (IndexedDB), tipos y repositorio con cola de sync
+src/lib/auth/                Cuenta y rol del teléfono, entrar y cerrar sesión
 src/lib/sync/                Motor de sincronización y cliente de Supabase
 src/lib/images/              Compresión diferenciada y lectura EXIF
 src/lib/units/               Conversión kg ⇄ lb (la BD solo guarda kg)
@@ -79,6 +80,13 @@ tests/                       Pruebas con Vitest
    motivo y el botón "Reintentar lo que falló".
 
 > El peso por fotos es una **estimación** (fórmula de Schaeffer). Para vender por peso, usa báscula.
+
+## Cómo probar los roles (Fase 2 de `docs/PLAN_ROLES_Y_MEJORAS.md`)
+
+1. Sin `.env.local`, corre `npm run dev`, toca el indicador de arriba y en **Probar como** elige **Empleado**.
+2. En **Leche** no aparecen el precio ni el dinero, y en una ficha no aparecen los gastos.
+3. En la ficha, toca **Murió** y envía la solicitud: queda en "Pendiente de subir" y el animal sigue activo.
+4. Vuelve a **Dueño**: el dinero sigue ahí. El selector no existe en la app publicada.
 
 ## Comandos
 

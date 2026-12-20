@@ -12,6 +12,7 @@ const RESULT_TEXT = {
   sin_internet: "No hay señal. Se sube solo cuando vuelva.",
   sin_configurar: "La nube no está conectada todavía.",
   sin_sesion: "Entra con tu correo (abajo) para poder subir.",
+  sin_acceso: "El dueño desactivó tu acceso. No se sube ni se baja nada.",
 } as const;
 
 /** Lista de lo que falta subir, con el motivo si algo falló. */
@@ -22,7 +23,9 @@ export function SyncPanel() {
 
   const errors = rows.filter((r) => r.status === "error").length;
   const note =
-    lastResult && lastResult.state !== "ok"
+    lastResult?.state === "error"
+      ? `La nube respondió con un error: ${lastResult.message}`
+      : lastResult && lastResult.state !== "ok"
       ? RESULT_TEXT[lastResult.state]
       : lastResult?.state === "ok" && lastResult.waiting > 0
         ? `${lastResult.waiting} registros esperan a que suban sus fotos.`

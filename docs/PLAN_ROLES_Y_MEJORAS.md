@@ -1,29 +1,26 @@
 # Plan: roles (`dueno` / `empleado`) y mejoras
 
-Creado en la Fase 0 y actualizado en la Fase 1, el 20-dic-2026. Rama `feat/roles-y-mejoras`, creada desde `0f6d1a8`
+Creado en la Fase 0 y actualizado en las Fases 1 y 2, el 20-dic-2026. Rama `feat/roles-y-mejoras`, creada desde `0f6d1a8`
 (rama local `mejora-auditoria-ux`), que es `main` más el rediseño visual.
 
 | Fase | Estado |
 |---|---|
 | 0. Plan | Hecha |
 | 1. Base de datos: roles, finanzas aparte, solicitudes de baja | Hecha en el repo. **Falta correr `schema.sql` en Supabase** |
-| 2 a 6 | Pendientes. Cada una espera confirmación |
+| 2. Datos del teléfono, sesión y sincronización | Hecha en el repo. **Falta probarla contra un Supabase real** |
+| 3 a 6 | Pendientes. Cada una espera confirmación |
 
 **Qué está confirmado y qué es propuesta.** La sección 1 describe la app de hoy. La sección 2.1 es lo que ya está en
-`supabase/schema.sql`. Las secciones 2.2, 3 y 5 (Fases 2 a 6) son propuestas: los ajustes de Búsqueda, Peso IA, Ganado
+`supabase/schema.sql` y la 2.2 lo que ya hace la app. En la sección 5, las Fases 3 a 6 son propuestas: los ajustes de Búsqueda, Peso IA, Ganado
 y Salud salen de problemas encontrados al revisar el código. Si los que tienes en mente son otros, cambia también la
 lista de archivos de esa fase.
 
-## 1. Cómo está hoy
+## 1. Cómo estaba al empezar
 
-- **La app todavía no conoce los roles.** La base ya los tiene desde la Fase 1, pero ninguna pantalla los usa.
-- **La app sigue funcionando con el esquema nuevo** para un dueño con perfil: no manda la hacienda y la base la pone
-  sola. Una cuenta sin perfil ya no puede subir nada.
-- **La sincronización solo sube.** `SyncBackend` tiene `upsert`, `remove` y `uploadPhoto`, pero nada que descargue.
-  Dueño y empleado no verían los datos del otro aunque la RLS lo permitiera. **Es el trabajo más grande de este plan.**
-- **La app funciona sin sesión.** El correo solo se pide en Cuenta para respaldar.
+- No existían los roles ni la hacienda: cada usuario veía solo lo suyo.
+- La sincronización solo subía. Dos personas no podían ver los datos del otro.
+- La app funcionaba sin sesión, y eso **se mantiene**: sin cuenta se trabaja en modo local.
 - En esta copia no hay `.env.local`: la app local no está conectada a Supabase y por eso muestra `Sin respaldo`.
-  Desde el repo no se puede saber si `schema.sql` ya se corrió en un proyecto real.
 
 ## 2. Tablas y columnas: actual y propuesto
 
@@ -84,29 +81,46 @@ lista de archivos de esa fase.
 Supabase. Instalación nueva, paso desde la versión anterior con datos de ejemplo, repetir el archivo y
 `supabase/pruebas_roles.sql`. **Falta correrlo en un proyecto real de Supabase.**
 
-### 2.2 Dexie (teléfono)
+### 2.2 Dexie (teléfono, hecho en la Fase 2)
 
-| Tabla | Índices actuales (v3) | Propuesta (v4) |
+**Cada cuenta tiene su propia base.** `gestion-ganadera` guarda los datos sin cuenta, los de siempre. Al entrar, la app usa
+`gestion-ganadera-<usuario>`. Por eso nada se mezcla solo y cerrar sesión borra una base sin tocar la otra.
+
+**Versión 4.** Las tablas de la versión 3 no se borran.
+
+| Grupo | Tablas | En el teléfono de un empleado |
 |---|---|---|
-| `animals` | `id, name, category, status, mother_id, birth_date, created_at, [status+category]` | Sin cambio de índices |
-| `weight_records` | `id, animal_id, recorded_at, [animal_id+recorded_at]` | Sin cambio |
-| `health_records` | `id, animal_id, category, event_date, next_due_date, group_application_id` | Sin cambio |
-| `expenses` | `id, animal_id, health_record_id, expense_date` | Sin cambio |
-| `reproductive_events` | `id, animal_id, event_type, event_date, estimated_birth_date` | Sin cambio |
-| `milk_records` | `id, record_date` | Sin cambio |
-| `photos` | `id, record_id` | Sin cambio |
-| `sync_queue` | `++seq, status, [table+record_id], photo_id` | Sin cambio |
-| `visual_signatures` | `ref` | Sin cambio |
-| `meta` | No existe | **Nueva** (`key`): finca vinculada, rol guardado, nombre y hasta dónde se descargó cada tabla |
-| `photo_cache` | No existe | **Nueva** (`path`): miniaturas bajadas de la nube, para reconocer animales sin señal |
+| Operativas | `animals`, `weight_records`, `health_records`, `reproductive_events`, `registros_leche`, `productos_salud`, `solicitudes_baja` | Se descargan |
+| Dinero | `expenses`, `precios_leche`, `precios_productos_salud`, `finanzas_leche`, `costos_salud` | Vacías: ni se piden a la nube ni se dejan guardar |
+| Internas | `photos`, `sync_queue`, `visual_signatures`, `meta` (hasta dónde bajó cada tabla) | Igual |
+| Copia vieja | `milk_records` | No aplica |
 
-Las filas viejas no se reescriben. Además, la v4 necesita tablas para lo nuevo de la nube: `registros_leche`,
-`precios_leche`, `productos_salud`, `precios_productos_salud` y `solicitudes_baja`. Las de precios quedan vacías en el
-teléfono de un empleado. `hacienda_id` no se manda: la pone el servidor.
+- **Leche:** la migración separa litros y precio, y guarda un precio solo cuando cambia. Un día que no tenía precio toma el
+  último anterior, igual que en la nube.
+- **Productos y costos de salud:** ya se guardan y se descargan, pero ninguna pantalla los usa todavía.
+- **`photo_cache` no se hizo:** las fotos de otra persona necesitan señal para verse. Queda pendiente.
+
+### 2.3 Sesión y sincronización (hecho en la Fase 2)
+
+| Situación | Qué hace la app |
+|---|---|
+| Abrir sin señal | Usa la cuenta y el rol guardados en el teléfono |
+| Antes de cada sincronización | Pregunta a la nube con `mi_acceso()`. Si está desactivado, no sube ni baja nada y conserva lo pendiente |
+| Un dueño pasa a empleado | Borra el dinero de ese teléfono antes de seguir |
+| Orden | Primero baja y luego sube, para no revivir animales borrados |
+| Cambio local sin subir | La descarga no lo pisa. Si se edita mientras sube, se vuelve a subir |
+| Mismo día de leche en dos teléfonos | Queda un registro: el que se editó al último |
+| Primer ingreso del dueño con datos `Sin respaldo` | Pregunta si los vincula. Si dice que no, quedan aparte y puede hacerlo después en Respaldo |
+| Primer ingreso de un empleado con datos en el teléfono | Nunca se vinculan. Quedan aparte |
+| Cerrar sesión | Avisa si hay cambios sin subir. Al confirmar, borra la base de esa cuenta |
+| Sesión vencida | Pide entrar otra vez con el mismo correo, sin perder nada |
+
+- El service worker ya no guarda respuestas de Supabase: ahí habrían quedado los precios después de cerrar sesión.
+- El selector `Dueño` / `Empleado` aparece en Respaldo solo con `npm run dev` y sin Supabase.
 
 ## 3. Qué puede hacer cada rol
 
-Así quedó en la base de datos. Las pantallas se adaptan en la Fase 2.
+Así quedó en la base de datos y en la app.
 
 | Acción | `dueno` | `empleado` |
 |---|---|---|
@@ -119,14 +133,14 @@ Así quedó en la base de datos. Las pantallas se adaptan en la Fase 2.
 | Ver y registrar gastos, precios y cierres | Sí | No |
 | Invitar, desactivar y reactivar empleados | Sí | No |
 
-- **Leche cambia para el empleado.** Al separar las finanzas, su pestaña no podrá mostrar precio, dinero del mes ni esas
-  columnas del Excel. Para el dueño puede quedar igual.
-- **Sin señal:** el último rol conocido quedará guardado en el teléfono. Cerrar sesión **no** convierte a un empleado en
-  dueño.
+- **Leche cambia para el empleado.** Su pestaña no muestra precio, dinero del mes ni esas columnas del Excel. Para el dueño
+  se ve igual.
+- **Sin señal:** el último rol conocido queda guardado en el teléfono. Al cerrar sesión, el teléfono vuelve al modo local,
+  ya sin los datos de la hacienda.
 - **Límites al desactivar:** la nube se corta en la siguiente consulta. Lo ya descargado sigue en el teléfono hasta que la
   app lo quite, y los enlaces de fotos ya abiertos duran hasta 1 hora.
-- **Dinero en las notas:** hoy una venta escribe comprador y precio en `animals.notes`, que el empleado puede leer. Hay que
-  pasarlo a un lugar solo del dueño en la Fase 2.
+- **Dinero en las notas:** el detalle de una venta se guarda en `animals.notes`, que el empleado descarga. El formulario ya
+  no sugiere escribir el precio, pero **los precios escritos antes ahí siguen visibles** para los empleados.
 
 ## 4. Riesgos
 
@@ -134,36 +148,34 @@ Así quedó en la base de datos. Las pantallas se adaptan en la Fase 2.
 
 | # | Riesgo | Qué haremos |
 |---|---|---|
-| 1 | **Los datos viven solo en ese navegador.** Borrar los datos del sitio los elimina. Tampoco pasan de `localhost:3000` al link de Vercel, porque cada dirección tiene su propia base | Antes de subir Dexie a v4, un respaldo en archivo con fotos y su opción de restaurar |
-| 2 | **Se pierden ediciones hechas durante la subida.** Comprobado con una prueba temporal: si editas un animal mientras sube, la cola queda vacía y la nube se queda con la versión vieja. Cuando exista la descarga, esa versión vieja pisaría la buena | Quitar de la cola solo si la fila no cambió durante la subida. Se corrige **antes** de activar la descarga |
-| 3 | **Entrar con la cuenta equivocada sube todo a esa cuenta.** La cola no guarda de quién son los datos. Un empleado con animales de prueba los metería en la finca del dueño | Si hay datos propios sin respaldar, detener la vinculación y preguntar. Nunca borrar ni mezclar sin confirmar |
-| 4 | **La descarga puede pisar cambios sin subir** | No reemplazar filas que estén en `sync_queue` |
+| 1 | **Los datos viven solo en ese navegador.** Borrar los datos del sitio los elimina. Tampoco pasan de `localhost:3000` al link de Vercel, porque cada dirección tiene su propia base | La migración a v4 no borra nada. El respaldo en archivo no se pidió en la Fase 2 y sigue pendiente |
+| 2 | **Se pierden ediciones hechas durante la subida.** Comprobado con una prueba temporal: si editas un animal mientras sube, la cola queda vacía y la nube se queda con la versión vieja. Cuando exista la descarga, esa versión vieja pisaría la buena | Hecho: solo sale de la cola si la fila no cambió durante la subida |
+| 3 | **Entrar con la cuenta equivocada sube todo a esa cuenta.** La cola no guarda de quién son los datos. Un empleado con animales de prueba los metería en la finca del dueño | Hecho: cada cuenta tiene su base y vincular siempre se pregunta |
+| 4 | **La descarga puede pisar cambios sin subir** | Hecho: no reemplaza filas que estén en `sync_queue` |
 | 5 | **La subida manda la fila completa.** Un teléfono atrasado puede revivir un animal que el dueño ya vendió | Hecho en la base: un empleado no cambia el estado. En lo demás gana el último que sube, y queda en `actualizado_por` |
-| 6 | **Leche doble.** "Un registro por día" solo se cumple dentro de un teléfono: dos teléfonos crean ids distintos y los litros se sumarían dos veces | Si ya existe ese día en la nube, la fila local toma ese id antes de subir. La base ya tiene el `unique` en `registros_leche` |
+| 6 | **Leche doble.** "Un registro por día" solo se cumple dentro de un teléfono: dos teléfonos crean ids distintos y los litros se sumarían dos veces | Hecho: la fila local toma el id de la nube antes de subir. La base tiene el `unique` |
 | 7 | **Días de leche repetidos en la nube** | Hecho: se copia el más reciente a `registros_leche`, el archivo avisa cuántos hay y los demás siguen en `milk_records` |
 | 8 | **App nueva con esquema viejo.** Si faltan las columnas, todas las subidas fallan | Correr `schema.sql` antes de publicar y hacerlo repetible, como ahora |
-| 9 | **Volver a una versión anterior.** En una prueba temporal con base simulada, los datos pasaron de v3 a v4 y se abrieron otra vez con v3 | Repetirlo en Chrome real antes de publicar |
-| 10 | **Fotos sin señal.** No hay aretes, así que un empleado sin miniaturas no reconocería al animal | Tabla `photo_cache` |
-| 11 | **Un teléfono atrasado puede revivir un animal borrado** al volver a subirlo | Descargar antes de subir y respetar `registros_borrados` |
-| 12 | **Leche en dos tablas.** Hasta la Fase 2 la app sube a `milk_records` | Volver a correr `schema.sql` justo antes de publicar la Fase 2: copia solo lo nuevo |
+| 9 | **Volver a una versión anterior.** En una prueba temporal con base simulada, los datos pasaron de v3 a v4 y se abrieron otra vez con v3 | Hecho en Chromium real: la v3 vuelve a abrir la base. Lo registrado en v4 no se vería en v3 |
+| 10 | **Fotos sin señal.** No hay aretes, así que un empleado sin miniaturas no reconocería al animal | Pendiente: tabla `photo_cache` |
+| 11 | **Un teléfono atrasado puede revivir un animal borrado** al volver a subirlo | Hecho: descarga antes de subir y respeta `registros_borrados` |
+| 12 | **Leche en dos tablas.** La app publicada hoy todavía sube a `milk_records` | Volver a correr `schema.sql` justo antes de publicar esta versión: copia solo lo nuevo |
 
 El respaldo a la nube sigue necesitando correos. El servicio incluido en Supabase solo escribe a miembros del proyecto
 y con un límite bajo (ver `DEPLOY.md`), así que **para que entre un empleado real hace falta configurar SMTP**.
 
-### 4.2 Pruebas actuales
+### 4.2 Pruebas
 
-Estado al crear el plan: **51 de 51 pruebas de Vitest pasan**, y tipos y lint salen sin errores. En esta fase no se
-corrieron el build ni Playwright.
+| Prueba | Qué cubre |
+|---|---|
+| `tests/migration.test.ts` | Paso de v3 a v4 sin perder datos, fotos ni pendientes |
+| `tests/pull.test.ts` | Dos teléfonos con una nube falsa: roles, acceso, choques y solicitudes |
+| `tests/session.test.ts` | Primer ingreso, vínculo, cierre de sesión y selector de rol |
+| `e2e/roles.spec.ts` | En Chromium: base v3 real y un empleado sin señal |
+| `e2e/offline.spec.ts` y las demás | Lo que ya existía, que sigue pasando |
+| `supabase/pruebas_roles.sql` | Permisos en la base. Vitest no puede comprobarlos |
 
-| Prueba | Riesgo | Qué haremos |
-|---|---|---|
-| `tests/sync.test.ts` | Su backend falso no sabe descargar, y espera rutas `user-1/animals/...` | Ampliar el backend falso. La ruta se mantiene porque la finca usa el id del dueño |
-| `e2e/offline.spec.ts` | Corre sin sesión y usa Venta, gastos, Excel y textos exactos | Sin sesión el rol es `dueno`, así que debería seguir igual. Se agrega un caso de empleado |
-| `tests/health.test.ts`, `tests/export.test.ts` | Esperan el gasto ligado a salud y 6 hojas exactas en el Excel | No cambiar ese comportamiento para el dueño |
-| `tests/milk.test.ts` | Cubre un solo teléfono | Agregar el caso de dos teléfonos en las pruebas de descarga |
-| RLS | Vitest no puede comprobarla | Hecho: `supabase/pruebas_roles.sql` prueba dueño, empleado, desactivado, extraño y otra hacienda, y termina en `rollback` |
-| `vitest.config.mts` | Solo entorno `node` y archivos `tests/**/*.test.ts`: no prueba pantallas | No se toca. Las pantallas se cubren con Playwright |
-| `playwright.config.ts` | Usa el build de producción en el puerto 3123. En local reutiliza un servidor que ya esté ahí | No se toca. Verificar que el puerto esté libre para no probar un build viejo |
+**Lo que falta:** la app nunca se ha conectado a un Supabase real con este esquema.
 
 ## 5. Archivos por fase
 
@@ -179,57 +191,22 @@ Solo `supabase/` y documentación. No cambió ninguna pantalla ni Dexie.
 - `docs/PLAN_ROLES_Y_MEJORAS.md`
 - `DEPLOY.md`
 
-### Fase 2: teléfono, sincronización en los dos sentidos y roles en la app
+### Fase 2: datos del teléfono, sesión y sincronización (hecha)
 
-Es la más grande. Conviene hacerla en dos partes, con una revisión entre ellas.
+Sin rediseño. Las pantallas solo cambiaron de dónde leen y qué se oculta al empleado.
 
-**2a. Datos y sincronización**
+- **Nuevos:** `src/lib/auth/session.ts`, `src/lib/auth/access.ts`, `src/lib/db/milk-migration.ts`, `src/lib/db/solicitudes.ts`,
+  `src/lib/sync/pull.ts`, `src/components/cuenta/session-panel.tsx`, `src/components/ficha/baja-request.tsx`
+- **Datos y sincronización:** `src/lib/db/` (`types`, `dexie`, `repository`, `milk`, `animals`, `health`), `src/lib/sync/`
+  (`sync-engine`, `supabase-backend`, `auth`, `queue-view`), `src/app/sw.ts`
+- **Pantallas:** `src/app/` (`cuenta`, `leche`, `salud`, `ganado/ficha`), `src/components/` (`sync-provider`, `sync-panel`,
+  `sync-indicator`, `ficha/status`, `export/excel-button`), `src/lib/export/` (`excel`, `milk-excel`)
+- **Pruebas:** las de la sección 4.2 y `tests/fake-cloud.ts`
 
-- `src/lib/db/types.ts`
-- `src/lib/db/dexie.ts`
-- `src/lib/db/meta.ts` (nuevo)
-- `src/lib/db/backup.ts` (nuevo)
-- `src/lib/db/milk.ts`
-- `src/lib/sync/sync-engine.ts`
-- `src/lib/sync/pull.ts` (nuevo)
-- `src/lib/sync/supabase-backend.ts`
-- `src/lib/images/photo-url.ts`
-- `src/components/sync-provider.tsx`
-- `src/components/backup-panel.tsx` (nuevo)
-- `src/app/cuenta/page.tsx`
-- `tests/sync.test.ts`
-- `tests/milk.test.ts`
-- `tests/pull.test.ts` (nuevo)
-- `tests/migration.test.ts` (nuevo)
-- `tests/backup.test.ts` (nuevo)
+### Falta para usarlo con un empleado real
 
-**2b. Roles en las pantallas**
-
-- `src/lib/auth/permissions.ts` (nuevo)
-- `src/lib/auth/use-role.ts` (nuevo)
-- `src/lib/sync/auth.ts`
-- `src/lib/sync/members.ts` (nuevo)
-- `src/components/cuenta/members-panel.tsx` (nuevo)
-- `src/components/cuenta/link-farm.tsx` (nuevo)
-- `src/components/sync-panel.tsx`
-- `src/app/cuenta/page.tsx`
-- `src/app/ganado/page.tsx`
-- `src/app/ganado/ficha/page.tsx`
-- `src/app/salud/page.tsx`
-- `src/app/leche/page.tsx`
-- `src/lib/export/milk-excel.ts`
-- `src/components/ficha/status.tsx`
-- `src/lib/db/animals.ts`
-- `src/lib/db/health.ts`
-- `tests/permissions.test.ts` (nuevo)
-- `e2e/roles.spec.ts` (nuevo)
-- `CLAUDE.md`
-- `DEPLOY.md`
-
-**Listo cuando:** los datos v3 siguen intactos en v4, un respaldo se puede restaurar, el empleado entra con su código y
-registra sin señal, el dueño lo ve después, y el empleado no puede dar de baja ni ver dinero.
-
-**Para no olvidar:** las solicitudes se suben con `ignoreDuplicates` (no se pueden actualizar), y al leer
+La base ya lo permite, pero **no hay pantalla** para que el dueño cree el código de invitación, apruebe o rechace solicitudes
+y desactive empleados. Sin eso, un empleado no puede entrar. Conviene hacerlo en la Fase 3, antes de Búsqueda. Al leer
 `invitaciones_hacienda` hay que nombrar las columnas, porque `select *` falla a propósito por la huella.
 
 ### Fase 3: Búsqueda
@@ -290,11 +267,10 @@ pedir primero qué se va a registrar antes de mostrar el resto. También se actu
 
 ### Lo que no se toca en ninguna fase
 
-`vitest.config.mts`, `playwright.config.ts`, `package.json`, `AGENTS.md` y el service worker (`src/app/sw.ts`). No hacen
-falta librerías nuevas.
+`vitest.config.mts`, `playwright.config.ts`, `package.json` y `AGENTS.md`. No hacen falta librerías nuevas.
 
-## 6. Por confirmar antes de la Fase 2
+## 6. Por confirmar antes de la Fase 3
 
-1. **Leche para el empleado:** ¿está bien que vea solo los litros, sin precio ni dinero?
-2. **Respaldo en archivo:** no estaba en el pedido. Se recomienda porque protege los datos `Sin respaldo`.
-3. **Fases 3 a 6:** ¿van estos ajustes o ya tienes otros definidos? Esto no bloquea la Fase 2.
+1. **Pantallas del dueño:** ¿entran en la Fase 3 la invitación, las solicitudes y desactivar empleados?
+2. **Respaldo en archivo:** sigue sin hacerse. Se recomienda porque protege los datos `Sin respaldo`.
+3. **Fases 3 a 6:** ¿van estos ajustes o ya tienes otros definidos?

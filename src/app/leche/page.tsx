@@ -8,9 +8,8 @@ import { PhotoPicker } from "@/components/photo-picker";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { formatDateEC, todayISO } from "@/lib/dates/dates";
-import { getDB } from "@/lib/db/dexie";
-import { lastMilkPrice, milkForDate, milkTotal, parseDecimal, saveMilk } from "@/lib/db/milk";
-import type { MilkRecord } from "@/lib/db/types";
+import { useRol } from "@/lib/auth/session";
+import { lastMilkPrice, listMilk, milkForDate, milkTotal, parseDecimal, saveMilk, type MilkDay } from "@/lib/db/milk";
 import { downloadExcel } from "@/lib/export/excel";
 import { buildMilkSheets, milkFileName, monthLabel, summarizeMonth } from "@/lib/export/milk-excel";
 import type { ProcessedPhoto } from "@/lib/images/compress";
@@ -29,8 +28,10 @@ function shiftMonth(ym: string, delta: number) {
 
 export default function LechePage() {
   const today = todayISO();
-  const all = useLiveQuery(() => getDB().milk_records.orderBy("record_date").toArray(), [], [] as MilkRecord[]);
-  const lastPrice = useLiveQuery(() => lastMilkPrice(), [], null);
+  // El precio y el dinero son solo del dueño
+  const dueno = useRol() === "dueno";
+  const all = useLiveQuery(() => listMilk(), [dueno], [] as MilkDay[]);
+  const lastPrice = useLiveQuery(() => lastMilkPrice(), [dueno], null);
 
   const [date, setDate] = useState(today);
   const [liters, setLiters] = useState("");
@@ -81,14 +82,14 @@ export default function LechePage() {
       const r = await saveMilk({
         record_date: date,
         liters: litersN ?? NaN,
-        price_per_liter: priceN,
+        price_per_liter: dueno ? priceN : null,
         photo,
         notes,
       });
       const total = milkTotal(r);
       setSaved(
         `${formatDateEC(r.record_date)}: ${num(r.liters)} litros` +
-          (r.price_per_liter != null ? ` × ${usd(r.price_per_liter)} = ${usd(total!)}` : " (sin precio)") +
+          (!dueno ? "" : r.price_per_liter != null ? ` × ${usd(r.price_per_liter)} = ${usd(total!)}` : " (sin precio)") +
           (r.photo_url ? ", con foto." : "."),
       );
       setMonth(r.record_date.slice(0, 7));
@@ -110,7 +111,7 @@ export default function LechePage() {
     setExcelMsg(null);
     try {
       if (all.length === 0) return setExcelMsg("Todavía no hay leche registrada.");
-      await downloadExcel(buildMilkSheets(all), milkFileName(today));
+      await downloadExcel(buildMilkSheets(all, dueno), milkFileName(today));
       setExcelMsg("Listo. Revisa tus descargas: una hoja por mes.");
     } catch (e) {
       setExcelMsg(e instanceof Error ? `No se pudo crear el Excel: ${e.message}` : "No se pudo crear el Excel");
@@ -146,20 +147,22 @@ export default function LechePage() {
         <Field label="Litros" htmlFor="litros">
           <input id="litros" inputMode="decimal" value={liters} onChange={(e) => setLiters(e.target.value)} className={`${inputClass} text-2xl font-bold`} autoComplete="off" />
         </Field>
-        <Field label="Precio por litro (USD)" htmlFor="precio" hint="Se llena solo con el último precio. Cámbialo cuando cambie.">
-          <input
-            id="precio"
-            inputMode="decimal"
-            value={priceText}
-            onChange={(e) => {
-              setPrice(e.target.value);
-              setPriceTouched(true);
-            }}
-            className={inputClass}
-            autoComplete="off"
-          />
-        </Field>
-        {preview != null && (
+        {dueno && (
+          <Field label="Precio por litro (USD)" htmlFor="precio" hint="Se llena solo con el último precio. Cámbialo cuando cambie.">
+            <input
+              id="precio"
+              inputMode="decimal"
+              value={priceText}
+              onChange={(e) => {
+                setPrice(e.target.value);
+                setPriceTouched(true);
+              }}
+              className={inputClass}
+              autoComplete="off"
+            />
+          </Field>
+        )}
+        {dueno && preview != null && (
           <p className="rounded-xl bg-pasto-100 p-3 text-base" aria-live="polite">
             Total del día: <strong>{usd(preview)}</strong>
           </p>
@@ -191,15 +194,17 @@ export default function LechePage() {
             <ChevronRight aria-hidden className="size-6" strokeWidth={2.25} />
           </button>
         </div>
-        <div className="grid grid-cols-3 divide-x divide-linea tarjeta py-3" aria-label="Resumen del mes">
+        <div className={`grid ${dueno ? "grid-cols-3" : "grid-cols-2"} divide-x divide-linea tarjeta py-3`} aria-label="Resumen del mes">
           <div className="min-w-0 px-3">
             <p className="truncate text-xl font-bold leading-tight tabular-nums">{num(summary.liters)}</p>
             <p className="text-sm font-medium text-tenue">Litros</p>
           </div>
-          <div className="min-w-0 px-3">
-            <p className="truncate text-xl font-bold leading-tight tabular-nums">{usd(summary.money)}</p>
-            <p className="text-sm font-medium text-tenue">Dinero</p>
-          </div>
+          {dueno && (
+            <div className="min-w-0 px-3">
+              <p className="truncate text-xl font-bold leading-tight tabular-nums">{usd(summary.money)}</p>
+              <p className="text-sm font-medium text-tenue">Dinero</p>
+            </div>
+          )}
           <div className="min-w-0 px-3">
             <p className="truncate text-xl font-bold leading-tight tabular-nums">{summary.days}</p>
             <p className="text-sm font-medium text-tenue">Días</p>
@@ -220,8 +225,12 @@ export default function LechePage() {
                     </span>
                     <span className="text-right text-sm tabular-nums text-tenue">
                       <strong className="text-base text-tinta">{num(r.liters)} L</strong>
-                      <br />
-                      {t != null ? `${usd(r.price_per_liter!)} c/u = ${usd(t)}` : "sin precio"}
+                      {dueno && (
+                        <>
+                          <br />
+                          {t != null ? `${usd(r.price_per_liter!)} c/u = ${usd(t)}` : "sin precio"}
+                        </>
+                      )}
                     </span>
                   </button>
                 </li>

@@ -16,6 +16,7 @@ import { Empty, Section } from "@/components/ficha/section";
 import { StatusBlock } from "@/components/ficha/status";
 import { WeightsSection } from "@/components/ficha/weights";
 import { ButtonLink } from "@/components/ui/button";
+import { useRol } from "@/lib/auth/session";
 import { CATEGORY_LABEL } from "@/lib/db/animals";
 import { getDB } from "@/lib/db/dexie";
 import type { Animal } from "@/lib/db/types";
@@ -35,6 +36,7 @@ function MiniAnimal({ animal, caption }: { animal: Animal; caption?: string }) {
 
 function Ficha() {
   const id = useSearchParams().get("id") ?? "";
+  const dueno = useRol() === "dueno";
   const animal = useLiveQuery(async () => (await getDB().animals.get(id)) ?? null, [id], undefined);
   const mother = useLiveQuery(
     async () => (animal?.mother_id ? ((await getDB().animals.get(animal.mother_id)) ?? null) : null),
@@ -99,7 +101,7 @@ function Ficha() {
 
       <HealthSection animalId={animal.id} />
       <WeightsSection animalId={animal.id} />
-      <ExpensesSection animalId={animal.id} />
+      {dueno && <ExpensesSection animalId={animal.id} />}
       {female && <ReproductionSection animalId={animal.id} />}
       <ExcelButton animalId={animal.id} animalName={animal.name} />
     </AppShell>

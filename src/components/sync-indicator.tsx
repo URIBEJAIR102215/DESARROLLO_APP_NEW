@@ -28,6 +28,10 @@ export function SyncIndicator() {
     Icon = TriangleAlert;
     label = `${pending.errors} con error`;
     tone = "text-alerta-700";
+  } else if (lastResult?.state === "sin_acceso" || lastResult?.state === "error") {
+    Icon = TriangleAlert;
+    label = lastResult.state === "error" ? "Error de nube" : "Sin acceso";
+    tone = "text-alerta-700";
   } else if (lastResult?.state === "sin_sesion" || lastResult?.state === "sin_configurar") {
     Icon = CloudOff;
     label = "Sin respaldo";

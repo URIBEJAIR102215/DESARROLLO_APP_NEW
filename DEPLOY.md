@@ -58,17 +58,17 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
 
 6. **Crear la cuenta del dueño** (una sola vez, no hace falta si ya tenía datos en la nube). La app no permite hacerse
    dueño, se hace aquí:
-   1. El dueño entra una vez en la app con su correo y su código. Todavía no podrá subir nada.
+   1. El dueño entra una vez en la app con su correo y su código. Le dirá que no está en ninguna hacienda.
    2. En SQL Editor, con su correo y el nombre de la finca:
 
       ```sql
       select private.crear_hacienda('correo-del-dueno@ejemplo.com', 'Hacienda La Esperanza');
       ```
 
-   3. En la app, *Reintentar lo que falló*.
+   3. En la app recarga Respaldo y toca *Continuar*. Si el teléfono ya tenía datos, pregunta si los vincula a la finca.
 
-   Los empleados entrarán con un código de un solo uso que crea el dueño. La base ya lo permite, pero **la pantalla para
-   invitar llega en la Fase 2** de `docs/PLAN_ROLES_Y_MEJORAS.md`.
+   Los empleados entrarán con un código de un solo uso que crea el dueño. La base ya lo permite, pero **todavía falta la
+   pantalla para invitar**: ver `docs/PLAN_ROLES_Y_MEJORAS.md`.
 
 **Prueba local con la nube:** copia `.env.example` a `.env.local`, pega las dos llaves y corre
 `npm run build && npm start`. En **Respaldo** entra con tu correo (uno del equipo del proyecto), escribe el código
@@ -113,6 +113,8 @@ Queda con ícono propio y abre a pantalla completa, sin barra del navegador.
 - Fusionar un PR a `main` → Vercel publica solo.
 - El service worker se actualiza solo: la próxima vez que el teléfono abra la app con señal baja la versión nueva.
   Los datos guardados en el teléfono **no se borran** al actualizar.
+- **Al publicar la versión con roles:** corre `supabase/schema.sql` justo antes de fusionar, aunque ya lo hayas corrido.
+  Así se copia la leche que subió la versión anterior. Quien ya tenía sesión debe abrir Respaldo y tocar *Continuar*.
 - Si se cambia `supabase/schema.sql`, corre el archivo otra vez en el SQL Editor **antes** de fusionar (el PR lo avisa).
 
 ## 6. Si algo sale mal

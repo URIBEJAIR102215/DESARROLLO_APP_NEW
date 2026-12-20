@@ -3,6 +3,7 @@
 import { FileSpreadsheet } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { getRol } from "@/lib/auth/session";
 import { todayISO } from "@/lib/dates/dates";
 import { buildSheets, downloadExcel, excelFileName, loadExportData } from "@/lib/export/excel";
 
@@ -18,7 +19,7 @@ export function ExcelButton({ animalId, animalName }: { animalId?: string; anima
     setBusy(true);
     setMsg(null);
     try {
-      const sheets = buildSheets(await loadExportData(), animalId);
+      const sheets = buildSheets(await loadExportData(), animalId, getRol() === "dueno");
       await downloadExcel(sheets, excelFileName(todayISO(), animalName));
       setMsg("Listo. Revisa tus descargas.");
     } catch (e) {

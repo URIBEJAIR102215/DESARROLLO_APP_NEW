@@ -2,6 +2,7 @@
  * Operaciones de ganado. Todo pasa por saveRecord/attachPhoto, así queda
  * en el teléfono y en la cola de sincronización.
  */
+import { getRol } from "@/lib/auth/session";
 import type { ProcessedPhoto } from "@/lib/images/compress";
 import { getDB, type GanaderiaDB } from "./dexie";
 import { attachPhoto, newId, patchRecord, saveRecord } from "./repository";
@@ -98,6 +99,7 @@ export async function changeStatus(
   notes?: string | null,
   db: GanaderiaDB = getDB(),
 ) {
+  if (getRol() !== "dueno") throw new Error("Solo el dueño puede dar de baja. Envíale una solicitud.");
   const current = await db.animals.get(id);
   if (!current) throw new Error("No existe el animal");
   const extra = notes?.trim() ? `${current.notes ? `${current.notes}\n` : ""}${notes.trim()}` : current.notes;

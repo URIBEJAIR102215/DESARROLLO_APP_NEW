@@ -3,6 +3,7 @@
  * Un mismo registro puede aplicarse a varios animales a la vez (modo grupo):
  * se crea una fila por animal con el mismo group_application_id.
  */
+import { getRol } from "@/lib/auth/session";
 import type { ProcessedPhoto } from "@/lib/images/compress";
 import { getDB, type GanaderiaDB } from "./dexie";
 import { attachPhoto, newId, patchRecord, saveRecord } from "./repository";
@@ -49,6 +50,9 @@ export function validateHealth(input: HealthInput): string | null {
 export async function registerHealth(input: HealthInput, db: GanaderiaDB = getDB()): Promise<HealthRecord[]> {
   const error = validateHealth(input);
   if (error) throw new Error(error);
+
+  // Antes de guardar nada, para no dejar el registro a medias
+  if (input.cost_per_animal && getRol() !== "dueno") throw new Error("Solo el dueño registra costos.");
 
   const groupId = input.animalIds.length > 1 ? newId() : null;
   const now = new Date().toISOString();

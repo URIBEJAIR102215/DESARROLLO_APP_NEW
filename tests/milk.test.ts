@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { GanaderiaDB } from "@/lib/db/dexie";
-import { lastMilkPrice, milkTotal, parseDecimal, saveMilk, validateMilk } from "@/lib/db/milk";
+import { lastMilkPrice, listMilk, milkTotal, parseDecimal, saveMilk, validateMilk } from "@/lib/db/milk";
 import { registerAnimal } from "@/lib/db/animals";
 import { estimateBirth, registerMating, validateMating } from "@/lib/db/repro";
 import { buildMilkSheets, monthLabel } from "@/lib/export/milk-excel";
@@ -20,10 +20,10 @@ describe("leche diaria", () => {
     const again = await saveMilk({ record_date: "2026-12-14", liters: 16, price_per_liter: 0.45 }, db);
     expect(again.id).toBe(first.id);
     expect(again.photo_url).toBe(first.photo_url);
-    expect(await db.milk_records.count()).toBe(1);
+    expect(await db.registros_leche.count()).toBe(1);
     expect(milkTotal(again)).toBe(7.2);
     // Queda en la cola para subir a la nube
-    expect(await db.sync_queue.where("table").equals("milk_records").count()).toBeGreaterThan(0);
+    expect(await db.sync_queue.where("table").equals("registros_leche").count()).toBeGreaterThan(0);
   });
 
   it("el precio se precarga con el último usado", async () => {
@@ -32,6 +32,18 @@ describe("leche diaria", () => {
     await saveMilk({ record_date: "2026-12-08", liters: 10, price_per_liter: 0.45 }, db);
     await saveMilk({ record_date: "2026-12-09", liters: 10, price_per_liter: null }, db);
     expect(await lastMilkPrice(db)).toBe(0.45);
+  });
+
+  it("corregir el precio de un día pasado no cambia el dinero de los demás", async () => {
+    for (const d of ["2026-12-01", "2026-12-02", "2026-12-03"]) await saveMilk({ record_date: d, liters: 10, price_per_liter: 0.45 }, db);
+    expect(await db.precios_leche.count()).toBe(1);
+    await saveMilk({ record_date: "2026-12-02", liters: 10, price_per_liter: 0.5 }, db);
+    expect((await listMilk(db)).map((d) => d.price_per_liter)).toEqual([0.45, 0.5, 0.45]);
+    await saveMilk({ record_date: "2026-12-02", liters: 10, price_per_liter: 0.6 }, db);
+    expect((await listMilk(db)).map((d) => d.price_per_liter)).toEqual([0.45, 0.6, 0.45]);
+    // Un día nuevo, anterior a todos, no cambia el resto
+    await saveMilk({ record_date: "2026-11-30", liters: 10, price_per_liter: 0.3 }, db);
+    expect((await listMilk(db)).map((d) => d.price_per_liter)).toEqual([0.3, 0.45, 0.6, 0.45]);
   });
 
   it("validaciones", () => {
@@ -45,7 +57,7 @@ describe("leche diaria", () => {
 
   it("Excel: una hoja por mes, una fila por día y el total del mes", () => {
     const row = (id: string, record_date: string, liters: number, price_per_liter: number | null) => ({
-      id, record_date, liters, price_per_liter, created_at: "", updated_at: "",
+      id, record_date, liters, price_per_liter,
     });
     const sheets = buildMilkSheets([
       row("3", "2027-01-02", 12, 0.5),
@@ -56,6 +68,9 @@ describe("leche diaria", () => {
     expect(sheets[0].rows[0]).toMatchObject({ Fecha: "14/12/2026", Día: "lunes", Litros: 15, "Total (USD)": 6.75 });
     expect(sheets[0].rows.at(-1)).toMatchObject({ Fecha: "TOTAL DEL MES", Litros: 25, "Total (USD)": 11.25, "Precio por litro (USD)": 0.45 });
     expect(monthLabel("2027-09")).toBe("Septiembre 2027");
+    // Para un empleado, sin precio ni total
+    const sinDinero = JSON.stringify(buildMilkSheets([row("1", "2026-12-14", 15, 0.45), row("2", "2026-12-15", 10, null)], false));
+    expect(sinDinero).not.toMatch(/USD|precio/i);
   });
 });
 

@@ -22,8 +22,17 @@ export async function verifyLoginCode(email: string, code: string) {
   if (error) throw new Error(error.message);
 }
 
+/** Cierra la sesión de ESTE teléfono. "local" la borra aquí aunque no haya señal. */
 export async function signOut() {
-  await getSupabase()?.auth.signOut();
+  await getSupabase()?.auth.signOut({ scope: "local" });
+}
+
+/** Une la cuenta a la hacienda que la invitó. El servidor siempre le da el rol de empleado. */
+export async function aceptarInvitacion(codigo: string) {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("Supabase no está configurado");
+  const { error } = await supabase.rpc("aceptar_invitacion", { p_codigo: codigo });
+  if (error) throw new Error(error.message);
 }
 
 /** Correo de la sesión actual (null si no hay). Se actualiza solo. */

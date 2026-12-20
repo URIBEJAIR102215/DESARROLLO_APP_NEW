@@ -45,7 +45,8 @@ src/app/                 Rutas. Cada pestaña es una carpeta:
   cuenta/                Inicio de sesión para respaldar en la nube
 src/components/          Piezas de interfaz compartidas (ui/, sync, barra inferior)
 src/lib/db/              Dexie, tipos, repositorio (saveRecord, attachPhoto, ...)
-src/lib/sync/            Motor de sincronización y Supabase
+src/lib/auth/            Cuenta y rol guardados en el teléfono, entrar y cerrar sesión
+src/lib/sync/            Motor de sincronización (baja y sube) y Supabase
 src/lib/images/          Compresión, EXIF, firma visual para búsqueda por foto
 src/lib/alerts/          Semáforo de alertas y tiempos de retiro
 src/lib/units|dates/     kg/lb y fechas locales
@@ -67,7 +68,9 @@ en el teléfono** y abran sin internet.
    o solo una), "Vacunación" y "Preñez" (toro + fecha de monta obligatorios). En la BD siguen las categorías
    `desparasitacion` / `vitaminas` / `vacunacion` (`tratamiento` solo para datos viejos); la preñez va en
    `reproductive_events`. Ya no se piden días de retiro.
-6b. **Leche:** un registro por día (`milk_records`): litros, precio por litro (se precarga con el último),
+6a. **Roles:** `dueno` y `empleado`. El dinero va en tablas aparte (`TABLAS_FINANCIERAS`) que un empleado nunca guarda
+   ni descarga. Cada cuenta tiene su propia base Dexie. Detalle en `docs/PLAN_ROLES_Y_MEJORAS.md`.
+6b. **Leche:** un registro por día (`registros_leche`) y precio por litro en `precios_leche` (se precarga con el último),
    foto de evidencia. Excel aparte con una hoja por mes.
 6c. **Alertas:** una vaca a 15 días o menos de su parto estimado va primero, con máxima prioridad.
 6. **Sin aretes:** nombre + foto obligatorios.

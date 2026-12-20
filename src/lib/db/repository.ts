@@ -1,4 +1,6 @@
+import { getRol } from "@/lib/auth/session";
 import { getDB, type GanaderiaDB } from "./dexie";
+import { esFinanciera } from "./types";
 import type {
   LocalPhoto,
   PhotoKind,
@@ -20,6 +22,11 @@ export const photoIdFromRef = (ref: string) => ref.slice(LOCAL_PHOTO_PREFIX.leng
 export const newId = () => crypto.randomUUID();
 const nowISO = () => new Date().toISOString();
 
+/** Un empleado no guarda dinero en su teléfono. La nube también lo rechaza. */
+function exigirPermiso(table: SyncedTableName) {
+  if (esFinanciera(table) && getRol() !== "dueno") throw new Error("Solo el dueño maneja precios y gastos.");
+}
+
 /** Datos que el usuario llena; id y fechas automáticas son opcionales. */
 export type NewRow<T extends SyncedTableName> = Omit<SyncedTables[T], "id" | "created_at" | "updated_at"> &
   Partial<Pick<SyncedTables[T], "id" | "created_at">>;
@@ -29,7 +36,7 @@ export type NewRow<T extends SyncedTableName> = Omit<SyncedTables[T], "id" | "cr
  * pendiente del mismo registro, solo se reinicia (la sync leerá la
  * versión más nueva de la fila al momento de subir).
  */
-async function enqueue(
+export async function enqueue(
   db: GanaderiaDB,
   op: SyncOperation,
   table: SyncedTableName,
@@ -45,7 +52,9 @@ async function enqueue(
       .first();
     if (existing) {
       // Un delete reemplaza al upsert pendiente; un upsert sobre otro upsert no hace falta repetirlo.
-      await db.sync_queue.update(existing.seq!, { op, status: "pending", attempts: 0, last_error: null, updated_at: ts });
+      await db.sync_queue.update(existing.seq!, {
+        op, status: "pending", attempts: 0, last_error: null, updated_at: ts, rev: (existing.rev ?? 0) + 1,
+      });
       return;
     }
   }
@@ -72,6 +81,7 @@ export async function saveRecord<T extends SyncedTableName>(
   data: NewRow<T> | SyncedTables[T],
   db: GanaderiaDB = getDB(),
 ): Promise<SyncedTables[T]> {
+  exigirPermiso(table);
   const ts = nowISO();
   const row = {
     ...data,
@@ -101,6 +111,7 @@ export async function patchRecord<T extends SyncedTableName>(
 
 /** Borra un registro local y agenda su borrado remoto. */
 export async function deleteRecord(table: SyncedTableName, id: string, db: GanaderiaDB = getDB()) {
+  if (getRol() !== "dueno") throw new Error("Solo el dueño puede borrar registros.");
   await db.transaction("rw", db.table(table), db.photos, db.sync_queue, async () => {
     await db.table(table).delete(id);
     // Fotos que todavía no se subieron ya no sirven

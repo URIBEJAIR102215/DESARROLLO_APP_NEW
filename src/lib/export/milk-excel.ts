@@ -3,8 +3,7 @@
  * con una fila por día y al final los totales del mes.
  */
 import { formatDateEC, parseLocalISODate } from "@/lib/dates/dates";
-import { milkTotal } from "@/lib/db/milk";
-import type { MilkRecord } from "@/lib/db/types";
+import { milkTotal, type MilkDay } from "@/lib/db/milk";
 import type { Sheet } from "./excel";
 
 const MONTHS = [
@@ -29,7 +28,7 @@ export interface MonthSummary {
   withoutPrice: number;
 }
 
-export function summarizeMonth(rows: MilkRecord[]): MonthSummary {
+export function summarizeMonth(rows: MilkDay[]): MonthSummary {
   let liters = 0;
   let money = 0;
   let withoutPrice = 0;
@@ -42,8 +41,9 @@ export function summarizeMonth(rows: MilkRecord[]): MonthSummary {
   return { liters: cents(liters), money: cents(money), days: rows.length, withoutPrice };
 }
 
-export function buildMilkSheets(records: MilkRecord[]): Sheet[] {
-  const byMonth = new Map<string, MilkRecord[]>();
+/** conDinero = false: para un empleado, sin las columnas de precio ni total. */
+export function buildMilkSheets(records: MilkDay[], conDinero = true): Sheet[] {
+  const byMonth = new Map<string, MilkDay[]>();
   for (const r of [...records].sort((a, b) => a.record_date.localeCompare(b.record_date))) {
     const ym = r.record_date.slice(0, 7);
     byMonth.set(ym, [...(byMonth.get(ym) ?? []), r]);
@@ -57,8 +57,7 @@ export function buildMilkSheets(records: MilkRecord[]): Sheet[] {
           Fecha: formatDateEC(r.record_date),
           Día: WEEKDAYS[parseLocalISODate(r.record_date).getDay()],
           Litros: r.liters,
-          "Precio por litro (USD)": r.price_per_liter ?? null,
-          "Total (USD)": milkTotal(r),
+          ...(conDinero && { "Precio por litro (USD)": r.price_per_liter ?? null, "Total (USD)": milkTotal(r) }),
           Foto: r.photo_url ? "Sí" : "No",
           Notas: r.notes ?? null,
         })),
@@ -66,10 +65,12 @@ export function buildMilkSheets(records: MilkRecord[]): Sheet[] {
           Fecha: "TOTAL DEL MES",
           Día: `${s.days} ${s.days === 1 ? "día" : "días"}`,
           Litros: s.liters,
-          "Precio por litro (USD)": s.liters > 0 && s.withoutPrice === 0 ? cents(s.money / s.liters) : null,
-          "Total (USD)": s.money,
+          ...(conDinero && {
+            "Precio por litro (USD)": s.liters > 0 && s.withoutPrice === 0 ? cents(s.money / s.liters) : null,
+            "Total (USD)": s.money,
+          }),
           Foto: null,
-          Notas: s.withoutPrice ? `${s.withoutPrice} ${s.withoutPrice === 1 ? "día" : "días"} sin precio` : null,
+          Notas: conDinero && s.withoutPrice ? `${s.withoutPrice} ${s.withoutPrice === 1 ? "día" : "días"} sin precio` : null,
         },
       ],
     };

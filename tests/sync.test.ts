@@ -1,8 +1,11 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
+import { guardarCuenta } from "@/lib/auth/session";
 import { GanaderiaDB } from "@/lib/db/dexie";
 import { attachPhoto, deleteRecord, getPendingSummary, patchRecord, saveRecord } from "@/lib/db/repository";
 import { NetworkError, runSync, type SyncBackend } from "@/lib/sync/sync-engine";
+
+const ACCESO = { hacienda_id: "user-1", hacienda: "La Esperanza", rol: "dueno", nombre: null, activo: true } as const;
 
 function fakeBackend(opts: { failNetworkOn?: string } = {}) {
   const rows = new Map<string, Record<string, unknown>>();
@@ -10,6 +13,8 @@ function fakeBackend(opts: { failNetworkOn?: string } = {}) {
   const calls: string[] = [];
   const backend: SyncBackend = {
     getUserId: async () => "user-1",
+    miAcceso: async () => ACCESO,
+    descargar: async () => [],
     upsert: async (table, row) => {
       if (opts.failNetworkOn === table) throw new NetworkError("Failed to fetch");
       calls.push(`upsert:${table}`);
@@ -31,6 +36,7 @@ let db: GanaderiaDB;
 beforeEach(async () => {
   db = new GanaderiaDB(`test-${crypto.randomUUID()}`);
   await db.open();
+  guardarCuenta({ ...ACCESO, user_id: "user-1", email: null, verificado_at: "" });
 });
 
 const vaca = { name: "Luna", category: "vaca", origin: "inventario", status: "activo" } as const;
