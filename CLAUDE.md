@@ -40,7 +40,7 @@ src/app/                 Rutas. Cada pestaña es una carpeta:
   page.tsx               Inicio (conteo, buscador, semáforo, calendario)
   ganado/                Inventario, registro y ficha (?id=)
   salud/                 Salud y cuidados (Fase 3)
-  peso/                  Peso IA (Fase 4)
+  peso/                  Peso IA (calculadora, no guarda)
   leche/                 Leche diaria + Excel por mes (mejora-salud-leche)
   cuenta/                Inicio de sesión para respaldar en la nube
 src/components/          Piezas de interfaz compartidas (ui/, sync, barra inferior)
@@ -73,6 +73,8 @@ en el teléfono** y abran sin internet.
 6b. **Leche:** un registro por día (`registros_leche`) y precio por litro en `precios_leche` (se precarga con el último),
    foto de evidencia. Excel aparte con una hoja por mes.
 6c. **Alertas:** una vaca a 15 días o menos de su parto estimado va primero, con máxima prioridad.
+6d. **Peso IA** es una calculadora: no pide animal ni guarda nada. La edad que muestra es un rango según el peso.
+6e. **Edad aproximada:** `nacimiento_aprox = true` marca una fecha calculada; se muestra con "Aprox." (`edadAnimal`).
 6. **Sin aretes:** nombre + foto obligatorios.
 7. **Todo se escribe primero en Dexie** con `saveRecord()` / `attachPhoto()`; nunca directo a Supabase.
 

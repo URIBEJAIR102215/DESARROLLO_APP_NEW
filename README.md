@@ -9,7 +9,7 @@ Funciona sin internet y sube los datos a Supabase cuando vuelve la señal.
 - [x] **Fase 1:** base del proyecto, PWA, `schema.sql`, base local (Dexie) con cola de sync, utilidades de fotos/EXIF/kg-lb
 - [x] **Fase 2:** navegación de 4 pestañas, ganado (nacimiento + inventario), ficha, bajas, Inicio con semáforo, calendario y búsqueda por foto
 - [x] **Fase 3:** Salud y cuidados (individual o en grupo), próximo control con botones rápidos, retiro, gasto automático y alerta en 1 toque
-- [x] **Fase 4:** Peso IA (2 fotos + vara, o cinta), margen de error, gráfica estimado vs báscula, Excel por hojas y panel de sync
+- [x] **Fase 4:** Peso IA (2 fotos + vara, o cinta), margen de error, gráfica de pesos, Excel por hojas y panel de sync
 - [x] **Fase 5:** prueba offline completa con Playwright (`npm run e2e`), CI en GitHub Actions y guía de publicación [`DEPLOY.md`](DEPLOY.md)
 
 ## Arquitectura de carpetas
@@ -44,11 +44,11 @@ tests/                       Pruebas con Vitest
 
 1. `npm run build && npm start` y abre `http://localhost:3000` (el modo sin internet solo funciona así, no con `npm run dev`).
 2. Recarga una vez para que el teléfono/navegador guarde las pantallas. Luego corta el internet (DevTools > Network > Offline).
-3. **Ganado > Inventario inicial:** registra una vaca con foto. Fíjate que el conteo de Inicio sube.
-4. **Ganado > Nuevo nacimiento:** registra un ternero y elige a la vaca como madre. En la ficha de la vaca aparece la cría.
+3. **Ganado > Registrar Animal:** registra una vaca con foto, "Ya lo tenía" y su edad aproximada. Fíjate que el conteo de Inicio sube.
+4. Otra vez **Registrar Animal**, "Nació aquí": un ternero, su sexo y la vaca como madre. En la ficha de la vaca aparece la cría.
 5. En la ficha: anota un peso de báscula (se ve en kg y lb), un gasto y un evento reproductivo.
 6. Registra una **Venta** de un animal: el conteo de Inicio baja. "Fue un error" lo devuelve a activo.
-7. **Inicio > Buscar con una foto:** usa otra foto del mismo animal; debería salir primero.
+7. **Inicio > Filtros:** urgencia y tres órdenes (nombre, más joven y mayor primero). **Buscar con una foto:** usa otra foto del mismo animal; debería salir primero.
 8. El indicador de arriba muestra cuántos registros faltan por subir. Para respaldar en la nube: tócalo, entra con tu correo
    (código de 6 números) y se sube todo. En Supabase, en *Authentication > Email Templates > Magic Link*, agrega `{{ .Token }}`
    a la plantilla para que el correo traiga el código.
@@ -66,14 +66,12 @@ tests/                       Pruebas con Vitest
 
 1. Corre `npm install` (llegaron `recharts` y `xlsx`), luego `npm run build && npm start`.
 2. Abre la app una vez con internet y después apaga el wifi (o modo avión).
-3. **Peso con cinta:** Peso IA → elige un animal → "Medí con cinta" → perímetro 180 y largo 150 →
-   "Calcular peso". Sale ≈ 448 kg / 988 lb con ± 8 %. Guarda.
-4. **Peso con fotos:** "Pesar otra vez" → "Con 2 fotos" → largo de la vara (100 cm) → foto de lado y de atrás
-   (cámara con silueta, cámara del teléfono o galería). Marca con 2 toques cada línea: vara, largo, alto del
-   pecho (lado) y vara, ancho del pecho (atrás). Sale el peso en kg/lb con su margen y el rango.
-5. En la ficha del animal toca **+ Báscula** y anota un peso real. La gráfica muestra báscula (azul, línea
-   continua) contra estimado (naranja, punteado, con su margen). Con pares báscula/estimado de la misma semana,
-   Peso IA te avisa cuánto se desvían tus estimaciones.
+3. **Peso con cinta:** Peso IA → "Medí con cinta" → perímetro 180 y largo 150 → **Calcular Peso Animal**. Sale ≈ 989 lb y
+   448 kg con ± 8 %, y la edad aproximada. No se guarda nada.
+4. **Peso con fotos:** "Calcular otro" → lee la guía → largo de la vara (100 cm) → foto de lado y de atrás (cámara con
+   silueta, cámara del teléfono o galería). Marca con 2 toques cada línea: vara, largo, alto del pecho (lado) y vara,
+   ancho del pecho (atrás).
+5. En la ficha del animal toca **+ Báscula** y anota el peso real. Con 2 pesos aparece la gráfica.
 6. **Excel:** en Ganado, "Descargar Excel" (toda la finca) o en la ficha "Descargar Excel de este animal". Trae
    6 hojas: Inventario, Pesos (kg y lb), Nacimientos, Gastos, Sanidad y Reproducción. Funciona sin internet.
 7. **Respaldo** (toca el indicador "N por subir"): lista qué falta subir, de qué animal es y, si algo falló, el

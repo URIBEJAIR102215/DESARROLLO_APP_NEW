@@ -1,29 +1,32 @@
 "use client";
 
-import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowLeft, CircleCheck, Ruler, Save, Scale } from "lucide-react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useMemo, useState } from "react";
+import { ArrowLeft, RotateCcw, Scale } from "lucide-react";
+import { useCallback, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { LiveCamera } from "@/components/peso/live-camera";
 import { MarkPoints, type SegmentSpec } from "@/components/peso/mark-points";
-import { WeightChart } from "@/components/peso/weight-chart";
-import { WeightsSection } from "@/components/ficha/weights";
-import { QuickAddAnimal } from "@/components/salud/quick-add-animal";
-import { SelectAnimals } from "@/components/salud/select-animals";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Choice, Field, inputClass } from "@/components/ui/field";
-import { getDB } from "@/lib/db/dexie";
-import { saveEstimate } from "@/lib/db/weights";
 import type { ProcessedPhoto } from "@/lib/images/compress";
-import { formatWeight } from "@/lib/units/weight";
+import { kgToLb } from "@/lib/units/weight";
+import { edadPorPeso, textoEdad } from "@/lib/weight/edad";
 import {
-  calibrationFactor, checkMeasures, estimateFromPhotos, estimateFromTape, type Segment, type WeightEstimate,
+  checkMeasures, estimateFromPhotos, estimateFromTape, type Segment, type WeightEstimate,
 } from "@/lib/weight/zoometry";
 
 /** 189.8 → "189,8 cm" */
 const cm = (n: number) => `${n.toLocaleString("es-EC", { maximumFractionDigits: 1 })} cm`;
+const numero = (texto: string) => Number(texto.replace(",", "."));
+const entero = (n: number) => Math.round(n).toLocaleString("es-EC");
+
+const GUIA = [
+  "Pon al animal de perfil, quieto y que se vea completo.",
+  "Busca un terreno plano.",
+  "Deja en el suelo, junto a él, una vara que hayas medido.",
+  "Aléjate 3 o 4 metros, con la cámara a la altura del costado.",
+  "Que haya buena luz y nada lo tape.",
+  "Toma una foto de lado y otra de atrás.",
+];
 
 const SIDE_SPECS: SegmentSpec[] = [
   { key: "reference", label: "Vara", hint: "Toca un extremo de la vara y luego el otro.", color: "#e0a800" },
@@ -35,16 +38,11 @@ const REAR_SPECS: SegmentSpec[] = [
   { key: "width", label: "Ancho del pecho", hint: "La parte más ancha de las costillas, de un lado al otro.", color: "#9a6b3f" },
 ];
 
-type Step = "animal" | "referencia" | "fotos" | "lateral" | "trasera" | "resultado";
+type Step = "referencia" | "fotos" | "lateral" | "trasera" | "resultado";
 
-function PesoIA() {
-  const preAnimal = useSearchParams().get("animal");
-  const animals = useLiveQuery(() => getDB().animals.where("status").equals("activo").sortBy("name"), [], []);
-  const allWeights = useLiveQuery(() => getDB().weight_records.toArray(), [], []);
-
-  const [animalId, setAnimalId] = useState<string | null>(preAnimal);
-  const [adding, setAdding] = useState<string | null>(null);
-  const [step, setStep] = useState<Step>(preAnimal ? "referencia" : "animal");
+/** Calculadora de peso al momento. No guarda nada: ni las fotos ni el resultado. */
+export default function PesoIA() {
+  const [step, setPaso] = useState<Step>("referencia");
   const [mode, setMode] = useState<"fotos" | "cinta">("fotos");
   const [refCm, setRefCm] = useState("100");
   const [girth, setGirth] = useState("");
@@ -55,22 +53,22 @@ function PesoIA() {
   const [rearMarks, setRearMarks] = useState<{ segs: Record<string, Segment>; w: number } | null>(null);
   const [estimate, setEstimate] = useState<WeightEstimate | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
 
-  const animal = animals.find((a) => a.id === animalId) ?? null;
-  const records = useMemo(() => allWeights.filter((w) => w.animal_id === animalId), [allWeights, animalId]);
-  const calib = useMemo(() => calibrationFactor(allWeights), [allWeights]);
+  /** Cambia de paso sin arrastrar el error del anterior. */
+  function setStep(s: Step) {
+    setError(null);
+    setPaso(s);
+    window.scrollTo({ top: 0 });
+  }
 
   const onSide = useCallback((segs: Record<string, Segment> | null, w: number) => setSideMarks(segs ? { segs, w } : null), []);
   const onRear = useCallback((segs: Record<string, Segment> | null, w: number) => setRearMarks(segs ? { segs, w } : null), []);
 
   function calcTape() {
-    const g = Number(girth.replace(",", "."));
-    const l = Number(length.replace(",", "."));
+    const g = numero(girth);
+    const l = numero(length);
     const msg = checkMeasures(g, l);
     if (msg) return setError(msg);
-    setError(null);
     setEstimate(estimateFromTape(g, l));
     setStep("resultado");
   }
@@ -79,39 +77,16 @@ function PesoIA() {
     if (!sideMarks || !rearMarks) return;
     try {
       const e = estimateFromPhotos({
-        referenceCm: Number(refCm),
+        referenceCm: numero(refCm),
         side: { reference: sideMarks.segs.reference, length: sideMarks.segs.length, depth: sideMarks.segs.depth, imageWidth: sideMarks.w },
         rear: { reference: rearMarks.segs.reference, width: rearMarks.segs.width, imageWidth: rearMarks.w },
       });
       const msg = checkMeasures(e.girthCm, e.lengthCm);
       if (msg) return setError(msg);
-      setError(null);
       setEstimate(e);
       setStep("resultado");
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo calcular.");
-    }
-  }
-
-  async function save() {
-    if (!animalId || !estimate || saving) return;
-    setSaving(true);
-    try {
-      await saveEstimate({
-        animalId,
-        estimate,
-        referenceCm: mode === "fotos" ? Number(refCm) : null,
-        side: mode === "fotos" ? side : null,
-        rear: mode === "fotos" ? rear : null,
-        source: mode,
-      });
-      setSaved(true);
-      // Sube al inicio para que se vea el aviso de "Guardado" con el peso
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch (e) {
-      setError(e instanceof Error ? `No se pudo guardar: ${e.message}` : "No se pudo guardar");
-    } finally {
-      setSaving(false);
     }
   }
 
@@ -121,7 +96,6 @@ function PesoIA() {
     setSideMarks(null);
     setRearMarks(null);
     setEstimate(null);
-    setSaved(false);
     setGirth("");
     setLength("");
     setStep("referencia");
@@ -141,43 +115,14 @@ function PesoIA() {
         ))}
       </div>
       <p className="text-base font-semibold text-pasto-700">
-        Paso {n} de 3{animal ? `, ${animal.name}` : ""}
+        Paso {n} de 3
       </p>
     </div>
   );
 
-  if (step === "animal") {
-    return (
-      <AppShell title="Peso IA">
-        <p className="text-base">¿A qué animal vas a pesar?</p>
-        <SelectAnimals
-          animals={animals}
-          multiple={false}
-          value={animalId ? [animalId] : []}
-          onChange={(ids) => {
-            setAnimalId(ids[0] ?? null);
-            if (ids[0]) setStep("referencia");
-          }}
-          onAddNew={(n) => setAdding(n)}
-        />
-        <QuickAddAnimal
-          key={adding ?? "x"}
-          open={adding !== null}
-          initialName={adding ?? ""}
-          onClose={() => setAdding(null)}
-          onCreated={(id) => {
-            setAnimalId(id);
-            setAdding(null);
-            setStep("referencia");
-          }}
-        />
-      </AppShell>
-    );
-  }
-
   if (step === "referencia") {
     return (
-      <AppShell title="Peso IA" action={back("animal")}>
+      <AppShell title="Peso IA">
         {progress(1)}
         <Choice<"fotos" | "cinta">
           name="Cómo medir"
@@ -191,20 +136,23 @@ function PesoIA() {
         />
         {mode === "fotos" ? (
           <>
-            <div className="flex gap-3 tarjeta p-4 text-base">
-              <Ruler aria-hidden className="size-7 shrink-0 text-sol-700" />
-              <div>
-                <p className="font-bold">Pon una vara de medida conocida junto al animal</p>
-                <p>
-                  En el suelo, al lado del animal y a la misma distancia de la cámara. Que se vea completa en la foto
-                  de lado y en la de atrás. Toma las fotos desde unos 3 a 4 metros, a la altura del lomo.
-                </p>
-              </div>
-            </div>
+            <section aria-labelledby="guia" className="flex flex-col gap-3 tarjeta p-4">
+              <h2 id="guia" className="text-lg font-bold">Antes de tomar las fotos</h2>
+              <ol className="flex flex-col gap-2.5">
+                {GUIA.map((texto, i) => (
+                  <li key={texto} className="flex items-start gap-3 text-base">
+                    <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-pasto-100 text-sm font-bold text-pasto-900">
+                      {i + 1}
+                    </span>
+                    {texto}
+                  </li>
+                ))}
+              </ol>
+            </section>
             <Field label="Largo de la vara (cm)" htmlFor="vara">
               <input id="vara" inputMode="decimal" value={refCm} onChange={(e) => setRefCm(e.target.value)} className={inputClass} />
             </Field>
-            <Button onClick={() => (Number(refCm) > 10 ? setStep("fotos") : setError("Escribe el largo de la vara en cm."))}>
+            <Button onClick={() => (numero(refCm) > 10 ? setStep("fotos") : setError("Escribe el largo de la vara en cm."))}>
               Siguiente: fotos
             </Button>
           </>
@@ -217,7 +165,7 @@ function PesoIA() {
             <Field label="Largo del cuerpo (cm)" htmlFor="lc" hint="De la punta del hombro a la punta de la nalga.">
               <input id="lc" inputMode="decimal" value={length} onChange={(e) => setLength(e.target.value)} className={inputClass} />
             </Field>
-            <Button onClick={calcTape}>Calcular peso</Button>
+            <Button onClick={calcTape} Icon={Scale}>Calcular Peso Animal</Button>
           </>
         )}
         {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
@@ -259,85 +207,48 @@ function PesoIA() {
         <MarkPoints key={rear.originalSize} blob={rear.blob} specs={REAR_SPECS} onChange={onRear} />
         {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
         <Button disabled={!rearMarks} onClick={calcPhotos} Icon={Scale}>
-          Calcular peso
+          Calcular Peso Animal
         </Button>
       </AppShell>
     );
   }
 
-  // Resultado
+  if (!estimate) return null;
+  const edad = edadPorPeso(estimate.weightKg, estimate.marginKg);
   return (
-    <AppShell title="Peso IA" action={!saved ? back(mode === "fotos" ? "trasera" : "referencia") : undefined}>
-      {saved && estimate && (
-        <div role="alert" className="flex items-start gap-3 rounded-2xl bg-pasto-100 p-4 text-pasto-900">
-          <CircleCheck aria-hidden className="mt-0.5 size-8 shrink-0" strokeWidth={2.5} />
-          <p className="text-base">
-            <strong>Guardado.</strong> {animal?.name} pesa aprox. <strong>{formatWeight(estimate.weightKg)}</strong> (± {formatWeight(estimate.marginKg)}).
+    <AppShell title="Peso IA" action={back(mode === "fotos" ? "trasera" : "referencia")}>
+      <section className="flex flex-col gap-3 tarjeta p-5" aria-live="polite" aria-label="Resultado">
+        <p className="text-base">Peso estimado</p>
+        <div className="grid grid-cols-2 divide-x divide-linea">
+          <p className="text-4xl font-extrabold leading-tight tabular-nums">
+            {entero(kgToLb(estimate.weightKg))} <span className="text-xl font-bold">lb</span>
+          </p>
+          <p className="pl-4 text-4xl font-extrabold leading-tight tabular-nums">
+            {entero(estimate.weightKg)} <span className="text-xl font-bold">kg</span>
           </p>
         </div>
-      )}
-      {estimate && (
-        <section className="flex flex-col gap-2 tarjeta p-5" aria-live="polite">
-          <p className="text-base">Peso estimado de {animal?.name}</p>
-          <p className="text-2xl font-extrabold leading-tight tabular-nums">{formatWeight(estimate.weightKg)}</p>
-          <p className="text-base font-semibold text-tierra-700">
-            ± {formatWeight(estimate.marginKg)} (± {estimate.marginPct} %)
+        <p className="text-base font-semibold text-tierra-700">
+          ± {entero(kgToLb(estimate.marginKg))} lb / {entero(estimate.marginKg)} kg (± {estimate.marginPct} %)
+        </p>
+        <div className="border-t border-linea pt-3">
+          <p className="text-base">Edad estimada</p>
+          <p className="text-2xl font-bold leading-tight">{textoEdad(edad)}</p>
+          <p className="text-base font-semibold">{edad.etapa}</p>
+          <p className="mt-1 text-sm text-tenue">
+            Es una etapa aproximada según el peso, no la edad exacta. En pastoreo suelen crecer más lento, así que puede tener más edad.
           </p>
-          <p className="text-base">
-            Entre {formatWeight(estimate.weightKg - estimate.marginKg)} y {formatWeight(estimate.weightKg + estimate.marginKg)}.
-          </p>
-          <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-base">
-            <dt>Perímetro del pecho</dt>
-            <dd className="text-right font-bold tabular-nums">{cm(estimate.girthCm)}</dd>
-            <dt>Largo del cuerpo</dt>
-            <dd className="text-right font-bold tabular-nums">{cm(estimate.lengthCm)}</dd>
-            <dt>Fórmula de Quetelet</dt>
-            <dd className="text-right font-bold tabular-nums">{formatWeight(estimate.queteletKg)}</dd>
-          </dl>
-          {calib && (
-            <p className="mt-2 rounded-xl bg-sol-100 p-3 text-base">
-              Según {calib.pairs} {calib.pairs === 1 ? "comparación" : "comparaciones"} con báscula, tus estimaciones salen{" "}
-              {calib.factor >= 1 ? `${Math.round((calib.factor - 1) * 100)} % abajo` : `${Math.round((1 - calib.factor) * 100)} % arriba`}.
-              Ajustado: <strong>{formatWeight(Math.round(estimate.weightKg * calib.factor * 10) / 10)}</strong>
-            </p>
-          )}
-          <p className="mt-2 text-sm text-tenue">
-            Es una estimación con la fórmula de Schaeffer. Para vender por peso, usa una báscula.
-          </p>
-        </section>
-      )}
-      {saved ? (
-        <>
-          <Button variant="secundario" onClick={restart}>Pesar otra vez</Button>
-          {animal && <ButtonLink href={`/ganado/ficha?id=${animal.id}`} variant="suave">Ver ficha de {animal.name}</ButtonLink>}
-        </>
-      ) : (
-        <>
-          {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
-          <Button Icon={Save} onClick={save} disabled={saving}>{saving ? "Guardando…" : "Guardar estimación"}</Button>
-        </>
-      )}
-
-      {animal && (
-        <>
-          <section className="flex flex-col gap-2 tarjeta p-4">
-            <h2 className="text-lg font-bold">Evolución del peso</h2>
-            <WeightChart records={records} />
-          </section>
-          <WeightsSection animalId={animal.id} chart={false} />
-        </>
-      )}
-      <Link href="/peso" onClick={() => { restart(); setStep("animal"); }} className="inline-flex min-h-12 items-center justify-center text-base font-semibold text-pasto-700">
-        Pesar otro animal
-      </Link>
+        </div>
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-linea pt-3 text-base">
+          <dt>Perímetro del pecho</dt>
+          <dd className="text-right font-bold tabular-nums">{cm(estimate.girthCm)}</dd>
+          <dt>Largo del cuerpo</dt>
+          <dd className="text-right font-bold tabular-nums">{cm(estimate.lengthCm)}</dd>
+        </dl>
+        <p className="text-sm text-tenue">
+          Es una estimación con la fórmula de Schaeffer y no se guarda. Para vender por peso, usa una báscula.
+        </p>
+      </section>
+      <Button variant="secundario" Icon={RotateCcw} onClick={restart}>Calcular otro</Button>
     </AppShell>
-  );
-}
-
-export default function PesoPage() {
-  return (
-    <Suspense>
-      <PesoIA />
-    </Suspense>
   );
 }

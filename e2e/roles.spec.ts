@@ -77,11 +77,15 @@ test("empleado: registra leche y pide una baja sin señal, sin ver dinero", asyn
   await expect(page.locator("main")).not.toContainText(/\$|precio|Dinero|Excel|Diciembre/i);
   await expect(page.getByRole("button", { name: "Mes anterior" })).toHaveCount(0);
 
-  await page.goto("/ganado/nuevo?modo=inventario");
+  await page.goto("/ganado/nuevo");
   await page.locator("input[type=file]").nth(1).setInputFiles(path.join(__dirname, "fixtures", "luna.jpg"));
   await expect(page.locator('img[alt="Foto elegida"]')).toBeVisible();
   await page.fill("#nombre", "Luna");
+  await page.getByRole("radio", { name: "Compra" }).click();
   await page.getByRole("radio", { name: "Vaca", exact: true }).click();
+  await expect(page.locator("main")).not.toContainText(/precio|USD|Estado/i);
+  await page.getByRole("radio", { name: "Edad aproximada" }).click();
+  await page.fill("#fecha-edad", "4");
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await page.waitForURL(/ficha/);
   await expect(page.getByText("Gastos")).toHaveCount(0);

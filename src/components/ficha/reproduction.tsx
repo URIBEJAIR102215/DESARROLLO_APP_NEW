@@ -124,7 +124,7 @@ export function ReproductionSection({ animalId }: { animalId: string }) {
         )}
         {type === "parto" && (
           <p className="rounded-xl bg-sol-100 p-3 text-base">
-            Para registrar la cría con foto, usa <strong>Ganado, Nuevo nacimiento</strong> y elige esta madre.
+            Para registrar la cría con foto, usa <strong>Registrar cría</strong>, arriba en Familia.
           </p>
         )}
         <Field label="Notas (opcional)" htmlFor="nrepro">

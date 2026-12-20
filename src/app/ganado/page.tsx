@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { Baby, ClipboardList, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AnimalCard } from "@/components/animal-card";
 import { AppShell } from "@/components/app-shell";
@@ -31,19 +31,9 @@ export default function GanadoPage() {
 
   return (
     <AppShell title="Ganado">
-      <div className="grid grid-cols-2 gap-3">
-        <ButtonLink href="/ganado/nuevo?modo=nacimiento" Icon={Baby} className="px-3 text-center leading-tight">
-          Nuevo nacimiento
-        </ButtonLink>
-        <ButtonLink
-          href="/ganado/nuevo?modo=inventario"
-          variant="secundario"
-          Icon={ClipboardList}
-          className="px-3 text-center leading-tight"
-        >
-          Inventario inicial
-        </ButtonLink>
-      </div>
+      <ButtonLink href="/ganado/nuevo" Icon={Plus} className="w-full">
+        Registrar Animal
+      </ButtonLink>
 
       <div className="relative">
         <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-tenue" />
@@ -71,7 +61,7 @@ export default function GanadoPage() {
       {animals === null ? null : visible.length === 0 ? (
         <p className="tarjeta p-4 text-base">
           {animals.length === 0
-            ? "Todavía no hay animales. Empieza con Inventario inicial."
+            ? "Todavía no hay animales. Toca Registrar Animal para empezar."
             : "Ningún animal coincide con la búsqueda."}
         </p>
       ) : (

@@ -127,30 +127,3 @@ export function estimateFromPhotos(m: PhotoMarks): WeightEstimate {
     queteletKg: round1(queteletKg(girthCm, lengthCm)),
   };
 }
-
-/**
- * Calibración: compara estimaciones por foto con pesos de báscula del mismo
- * animal tomados con máximo `maxDays` días de diferencia. Devuelve cuánto
- * se suelen desviar (ej. 1.06 = la báscula da 6 % más que la estimación).
- */
-export function calibrationFactor(
-  records: { method: "ia_foto" | "bascula"; weight_kg: number; recorded_at: string; animal_id: string }[],
-  maxDays = 7,
-): { factor: number; pairs: number } | null {
-  const ratios: number[] = [];
-  const est = records.filter((r) => r.method === "ia_foto");
-  const scale = records.filter((r) => r.method === "bascula");
-  for (const e of est) {
-    const t = new Date(e.recorded_at).getTime();
-    let best: { r: number; d: number } | null = null;
-    for (const s of scale) {
-      if (s.animal_id !== e.animal_id) continue;
-      const d = Math.abs(new Date(s.recorded_at).getTime() - t) / 86_400_000;
-      if (d <= maxDays && (!best || d < best.d)) best = { r: s.weight_kg / e.weight_kg, d };
-    }
-    if (best) ratios.push(best.r);
-  }
-  if (ratios.length === 0) return null;
-  const factor = ratios.reduce((a, b) => a + b, 0) / ratios.length;
-  return { factor: Math.round(factor * 1000) / 1000, pairs: ratios.length };
-}

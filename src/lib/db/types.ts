@@ -40,8 +40,11 @@ export interface Animal extends SyncedRow {
   name: string;
   category: AnimalCategory;
   sex?: "hembra" | "macho" | null;
-  origin: "nacimiento" | "inventario";
+  /** inventario = ya estaba en la finca */
+  origin: "nacimiento" | "compra" | "inventario";
   birth_date?: ISODate | null;
+  /** true = birth_date se calculó de una edad aproximada */
+  nacimiento_aprox?: boolean;
   photo_url?: string | null;
   thumbnail_url?: string | null;
   photo_taken_at?: ISODateTime | null;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { Camera, Plus, Scale } from "lucide-react";
+import { Plus, Scale } from "lucide-react";
 import Link from "next/link";
 import { WeightChart } from "@/components/peso/weight-chart";
 import { useState } from "react";
@@ -17,7 +17,7 @@ import { Empty, Section, SectionButton } from "./section";
 
 
 /** Historial de pesos (kg y lb) y registro rápido de peso de báscula. */
-export function WeightsSection({ animalId, chart = true }: { animalId: string; chart?: boolean }) {
+export function WeightsSection({ animalId }: { animalId: string }) {
   const rows = useLiveQuery(
     () => getDB().weight_records.where("animal_id").equals(animalId).reverse().sortBy("recorded_at"),
     [animalId],
@@ -50,12 +50,12 @@ export function WeightsSection({ animalId, chart = true }: { animalId: string; c
 
   return (
     <Section title="Pesos" Icon={Scale} action={<SectionButton Icon={Plus} onClick={() => setOpen(true)}>Báscula</SectionButton>}>
-      {chart && rows.length > 0 && <WeightChart records={rows} />}
+      {rows.length > 0 && <WeightChart records={rows} />}
       <Link
-        href={`/peso?animal=${animalId}`}
+        href="/peso"
         className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white text-base font-semibold ring-1 ring-inset ring-tinta/15 active:scale-[0.98]"
       >
-        <Camera aria-hidden className="size-6" /> Estimar con fotos
+        <Scale aria-hidden className="size-6" /> Calcular Peso Animal
       </Link>
       {rows.length === 0 ? (
         <Empty>Sin pesos registrados.</Empty>

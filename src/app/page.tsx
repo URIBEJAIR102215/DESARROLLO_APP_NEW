@@ -58,7 +58,7 @@ export default function Inicio() {
       animal_id: a.animal_id,
     }));
     for (const a of data.animals) {
-      if (a.birth_date) ev.push({ date: a.birth_date, kind: "nacimiento", text: `Nació ${a.name}`, animal_id: a.id });
+      if (a.birth_date && !a.nacimiento_aprox) ev.push({ date: a.birth_date, kind: "nacimiento", text: `Nació ${a.name}`, animal_id: a.id });
     }
     for (const r of data.repro) {
       if (r.event_type === "parto") continue; // el parto ya aparece como nacimiento de la cría

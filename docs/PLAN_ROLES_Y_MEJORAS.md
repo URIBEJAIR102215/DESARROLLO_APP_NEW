@@ -1,6 +1,6 @@
 # Plan: roles (`dueno` / `empleado`) y mejoras
 
-Creado en la Fase 0 y actualizado en las Fases 1 a 3, el 20-dic-2026. Rama `feat/roles-y-mejoras`, creada desde `0f6d1a8`
+Creado en la Fase 0 y actualizado en las Fases 1 a 4, el 20-dic-2026. Rama `feat/roles-y-mejoras`, creada desde `0f6d1a8`
 (rama local `mejora-auditoria-ux`), que es `main` más el rediseño visual.
 
 | Fase | Estado |
@@ -9,11 +9,12 @@ Creado en la Fase 0 y actualizado en las Fases 1 a 3, el 20-dic-2026. Rama `feat
 | 1. Base de datos: roles, finanzas aparte, solicitudes de baja | Hecha en el repo. **Falta correr `schema.sql` en Supabase** |
 | 2. Datos del teléfono, sesión y sincronización | Hecha en el repo. **Falta probarla contra un Supabase real** |
 | 3. Control de acceso por rol en la interfaz | Hecha en el repo. Probada con el esquema real en un PostgreSQL local, **no en Supabase** |
-| 4 en adelante | Pendientes. Cada una espera confirmación |
+| 4. Búsqueda, Peso IA y registro de animales | Hecha en el repo. Probada con el esquema real en un PostgreSQL local, **no en Supabase** |
+| 5 en adelante | Pendientes. Cada una espera confirmación |
 
 **Qué está confirmado y qué es propuesta.** La sección 1 describe la app de hoy. La sección 2.1 es lo que ya está en
-`supabase/schema.sql` y la 2.2 lo que ya hace la app. En la sección 5, lo que sigue después de la Fase 3 son propuestas: los ajustes de Búsqueda, Peso IA, Ganado
-y Salud salen de problemas encontrados al revisar el código. Si los que tienes en mente son otros, cambia también la
+`supabase/schema.sql` y la 2.2 lo que ya hace la app. En la sección 5, lo que sigue después de la Fase 4 son propuestas: los ajustes
+salen de problemas encontrados al revisar el código. Si los que tienes en mente son otros, cambia también la
 lista de archivos de esa fase.
 
 ## 1. Cómo estaba al empezar
@@ -230,45 +231,39 @@ Archivos nuevos: `src/components/cuenta/` (`access-gate`, `access-panel`, `emple
 `src/components/home/solicitudes-bandeja.tsx`, `src/components/ficha/delete-animal.tsx`, `src/lib/db/borrar.ts`,
 `src/lib/sync/` (`empleados`, `resolver`) y `tests/permisos.test.ts`.
 
-### Pendiente: Búsqueda
+### Fase 4: búsqueda, Peso IA y registro de animales (hecha)
 
-Hoy el mismo filtro está copiado en 4 sitios y distingue tildes: "nata" no encuentra "Ñata". La búsqueda por foto
-siempre muestra las 5 mejores, aunque el parecido sea bajo. Propuesta: un solo buscador que ignore tildes y un aviso
-cuando ninguna foto se parezca lo suficiente.
+**Búsqueda (Inicio).** Sin filtro por edad. Queda urgencia y tres órdenes: Nombre (A–Z), Edad: más joven primero y Edad:
+mayor primero. Los que no tienen fecha de nacimiento van al final. La lista aparece al abrir los filtros.
 
-- `src/lib/search/animals.ts` (nuevo)
-- `src/app/page.tsx`
-- `src/app/ganado/page.tsx`
-- `src/components/animal-picker.tsx`
-- `src/components/salud/select-animals.tsx`
-- `src/components/home/visual-search.tsx`
-- `src/lib/images/visual-search.ts`
-- `tests/search.test.ts` (nuevo)
-- `tests/visual.test.ts`
-- `e2e/offline.spec.ts`
+**Peso IA.** Es una calculadora: no pide el animal ni guarda fotos o resultados. Muestra una guía antes de las fotos, y al
+final lb, kg, margen y una edad aproximada. El cálculo se hace en el teléfono, así que funciona sin internet.
 
-### Pendiente: Peso IA
+- **Edad:** sale del peso y su margen, comparados con las tablas de terneras lecheras de EE. UU. de
+  [Penn State Extension](https://extension.psu.edu/growth-charts-for-dairy-heifers). La edad menor usa las Holstein que más
+  crecen y la mayor, las Jersey promedio. No hay una tabla propia de ganado ecuatoriano: en pastoreo puede tener más edad.
+- Los pesos estimados que ya estaban guardados siguen en la ficha. Se quitó el ajuste con báscula, que necesitaba guardarlos.
+- Se corrigieron la vara con coma decimal (`100,5`) y el error de un paso que aparecía en otro.
 
-Dos fallos vistos en el código: la vara no acepta coma decimal (`100,5`) aunque la cinta sí, y un error del primer paso
-puede reaparecer en la foto de atrás. Propuesta: corregirlos y mostrar el último peso del animal junto al resultado.
-La fórmula y el margen no cambian.
+**Ganado.** Un solo botón, Registrar Animal, para nacimiento, compra o lo que ya estaba.
 
-- `src/app/peso/page.tsx`
-- `src/lib/weight/zoometry.ts`
-- `tests/zoometry.test.ts`
-- `e2e/offline.spec.ts`
+| Dato | Cómo se llena |
+|---|---|
+| Sexo | Vaca es hembra y toro es macho. En terneros es obligatorio elegir |
+| Estado | `activo` por defecto. Solo el dueño puede elegir otro |
+| Edad | Obligatoria: fecha exacta o edad aproximada, que se muestra con "Aprox." |
+| Precio de compra | Opcional y solo del dueño. Se guarda en `expenses` como gasto del animal |
 
-### Pendiente: Ganado
+**Base de datos:** `animals.origin` acepta `compra` y hay una columna nueva, `nacimiento_aprox`. Hay que correr `schema.sql`
+antes de publicar esta versión; si no, la subida de animales falla.
 
-Al tocar Vacas, Toros o Terneros en Inicio siempre se abre la lista completa. Propuesta: abrirla ya filtrada, mostrar
-el semáforo en las tarjetas, avisar si falla al editar y mostrar en la ficha quién registró al animal.
+Archivos nuevos: `src/lib/search/ordenar.ts`, `src/lib/weight/edad.ts`, `src/components/ficha/nacimiento-field.tsx` y
+`tests/ordenar.test.ts`.
 
-- `src/app/ganado/page.tsx`
-- `src/app/ganado/ficha/page.tsx`
-- `src/app/page.tsx`
-- `src/components/ficha/edit.tsx`
-- `src/lib/sync/members.ts`
-- `e2e/offline.spec.ts`
+### Propuestas que quedaron fuera
+
+- **Búsqueda:** un solo buscador que ignore tildes ("nata" no encuentra "Ñata") y un aviso cuando ninguna foto se parezca.
+- **Ganado:** abrir la lista ya filtrada al tocar Vacas, Toros o Terneros, y mostrar en la ficha quién registró al animal.
 
 ### Pendiente: Salud y cierre
 
@@ -290,7 +285,7 @@ pedir primero qué se va a registrar antes de mostrar el resto. También se actu
 
 `vitest.config.mts`, `playwright.config.ts`, `package.json` y `AGENTS.md`. No hacen falta librerías nuevas.
 
-## 6. Por confirmar antes de la Fase 4
+## 6. Por confirmar antes de la Fase 5
 
-1. **Contenido de la Fase 4:** la Fase 3 original (Búsqueda) se movió. ¿Sigue Búsqueda o prefieres otra de las pendientes?
+1. **Contenido de la Fase 5:** ¿sigue Salud y cierre?
 2. **Respaldo en archivo:** sigue sin hacerse. Se recomienda porque protege los datos `Sin respaldo`.

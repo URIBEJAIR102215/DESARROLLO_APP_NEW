@@ -32,12 +32,18 @@ async function registrar(
   page: Page,
   o: { modo: "inventario" | "nacimiento"; nombre: string; categoria?: string; foto: string; sexo?: string; madre?: string },
 ) {
-  await page.goto(`/ganado/nuevo?modo=${o.modo}`);
+  await page.goto("/ganado");
+  await page.getByRole("link", { name: "Registrar Animal" }).click();
   await page.locator("input[type=file]").nth(1).setInputFiles(foto(o.foto));
   await expect(page.locator('img[alt="Foto elegida"]')).toBeVisible();
   await page.fill("#nombre", o.nombre);
+  await page.getByRole("radio", { name: o.modo === "nacimiento" ? "Nació aquí" : "Ya lo tenía" }).click();
   if (o.categoria) await page.getByRole("radio", { name: o.categoria, exact: true }).click();
   if (o.sexo) await page.getByRole("radio", { name: o.sexo, exact: true }).click();
+  if (o.modo === "inventario") {
+    await page.getByRole("radio", { name: "Edad aproximada" }).click();
+    await page.fill("#fecha-edad", "3");
+  }
   if (o.madre) await page.getByRole("button", { name: o.madre }).click();
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await page.waitForURL(/ficha/);
@@ -56,10 +62,10 @@ test.describe("sin internet", () => {
   test("Fase 1: la app abre sin internet y todas las pestañas cargan", async ({ page }) => {
     for (const [ruta, texto] of [
       ["/", "Alertas"],
-      ["/ganado", "Inventario inicial"],
+      ["/ganado", "Registrar Animal"],
       ["/salud", "Qué vas a registrar"],
       ["/leche", "Leche del día"],
-      ["/peso", "¿A qué animal"],
+      ["/peso", "Antes de tomar las fotos"],
       ["/cuenta", "Qué falta subir"],
       ["/ganado/ficha?id=x", "no existe"],
     ]) {
@@ -171,10 +177,10 @@ test.describe("sin internet", () => {
     await registrar(page, { modo: "inventario", nombre: "Luna", categoria: "Vaca", foto: "luna" });
     const ficha = page.url();
 
-    await page.goto("/peso");
-    await page.getByRole("button", { name: /Luna/ }).click();
+    await page.getByRole("link", { name: "Calcular Peso Animal" }).click();
+    await page.waitForURL(/peso/);
     await page.getByRole("radio", { name: "Con 2 fotos" }).click();
-    await page.fill("#vara", "100");
+    await page.fill("#vara", "100,0");
     await page.getByRole("button", { name: "Siguiente: fotos" }).click();
     const galeria = page.locator("input[type=file]:not([capture])");
     await galeria.nth(0).setInputFiles(foto("luna"));
@@ -194,23 +200,26 @@ test.describe("sin internet", () => {
     await page.getByRole("button", { name: "Siguiente: foto de atrás" }).click();
     // De atrás: vara 0,25 (=100 cm), ancho del pecho 0,125 (50 cm)
     await marcar([[0.1, 0.9], [0.35, 0.9], [0.4, 0.5], [0.525, 0.5]]);
-    await page.getByRole("button", { name: /Calcular/ }).click();
+    await page.getByRole("button", { name: "Calcular Peso Animal" }).click();
 
     const main = page.locator("main");
-    await expect(main).toContainText(/Peso estimado de Luna/);
-    await expect(main).toContainText(/\d+,\d kg \/ [\d.]+,\d+ lb/);
-    await expect(main).toContainText(/± [\d,]+ kg \/ [\d,]+ lb/);
-    await page.getByRole("button", { name: "Guardar estimación" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText(/Guardado\. Luna pesa aprox\. [\d.]+,\d kg \/ [\d.]+,\d+ lb \(± /);
+    await expect(main).toContainText(/Peso estimado\s*[\d.]+ lb\s*[\d.]+ kg/);
+    await expect(main).toContainText(/± [\d.]+ lb \/ [\d.]+ kg/);
+    await expect(main).toContainText(/Edad estimada.*no la edad exacta/);
+    await expect(page.getByRole("button", { name: /Guardar/ })).toHaveCount(0);
 
-    // Báscula desde la ficha → la gráfica compara las dos series
+    // Peso IA no guardó nada: en la ficha solo queda lo que se anote de la báscula
     await page.goto(ficha);
+    await expect(page.getByText("Sin pesos registrados.")).toBeVisible();
     await page.getByRole("button", { name: "Báscula", exact: true }).click();
     await page.locator("#peso").fill("510");
     await page.getByRole("button", { name: "Guardar peso" }).click();
     await expect(page.getByText("1.124,36 lb")).toBeVisible();
+    await page.getByRole("button", { name: "Báscula", exact: true }).click();
+    await page.locator("#peso").fill("480");
+    await page.fill("#fpeso", fechaLocal(-30));
+    await page.getByRole("button", { name: "Guardar peso" }).click();
     await expect(page.locator(".recharts-legend-wrapper")).toContainText("Báscula");
-    await expect(page.locator(".recharts-legend-wrapper")).toContainText("Estimado");
 
     // Excel de la finca: una hoja por tabla, pesos en kg y lb
     await page.goto("/ganado");
@@ -222,10 +231,46 @@ test.describe("sin internet", () => {
     expect(libro.SheetNames).toEqual(["Inventario", "Pesos", "Nacimientos", "Gastos", "Sanidad", "Reproducción"]);
     const pesos = XLSX.utils.sheet_to_json<Record<string, unknown>>(libro.Sheets.Pesos);
     expect(pesos).toHaveLength(2);
-    expect(pesos.find((p) => p["Método"] === "Báscula")).toMatchObject({ "Peso (kg)": 510, "Peso (lb)": 1124.4 });
+    expect(pesos.find((p) => p["Peso (kg)"] === 510)).toMatchObject({ Método: "Báscula", "Peso (lb)": 1124.4 });
 
     // Panel de respaldo: lo registrado espera para subir
     await page.goto("/cuenta");
     await expect(page.locator("section[aria-labelledby=pendientes]")).toContainText("Peso, Luna");
+  });
+
+  test("Inicio: filtros con urgencia y 3 órdenes; compra con precio para el dueño", async ({ page }) => {
+    await registrar(page, { modo: "inventario", nombre: "Luna", categoria: "Vaca", foto: "luna" });
+    await registrar(page, { modo: "nacimiento", nombre: "Zafiro", sexo: "Macho", foto: "cria" });
+
+    await page.goto("/ganado/nuevo");
+    await page.locator("input[type=file]").nth(1).setInputFiles(foto("toro"));
+    await expect(page.locator('img[alt="Foto elegida"]')).toBeVisible();
+    await page.fill("#nombre", "Apolo");
+    await page.getByRole("radio", { name: "Compra" }).click();
+    await page.getByRole("radio", { name: "Toro", exact: true }).click();
+    await expect(page.getByRole("radio", { name: "Activo" })).toHaveAttribute("aria-checked", "true");
+    await page.fill("#precio-compra", "900,50");
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "edad aproximada" })).toBeVisible();
+    await page.getByRole("radio", { name: "Edad aproximada" }).click();
+    await page.fill("#fecha-edad", "18");
+    await page.getByRole("radio", { name: "Meses" }).click();
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    await page.waitForURL(/ficha/);
+    await expect(page.locator("main")).toContainText("Aprox. 1 año 6 meses");
+    await expect(page.locator("main")).toContainText(/Total: .*900,50/);
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "Filtros" }).click();
+    await expect(page.getByRole("radiogroup", { name: "Urgencia" })).toBeVisible();
+    await expect(page.getByRole("radiogroup", { name: "Edad" })).toHaveCount(0);
+    const orden = page.getByRole("radiogroup", { name: "Orden" }).getByRole("radio");
+    await expect(orden).toHaveText(["Nombre (A–Z)", "Edad: más joven primero", "Edad: mayor primero"]);
+    const nombres = page.getByRole("list", { name: "Resultados" }).locator("p.text-lg");
+    await expect(nombres).toHaveText(["Apolo", "Luna", "Zafiro"]);
+    await orden.nth(1).click();
+    await expect(nombres).toHaveText(["Zafiro", "Apolo", "Luna"]);
+    await orden.nth(2).click();
+    await expect(nombres).toHaveText(["Luna", "Apolo", "Zafiro"]);
   });
 });

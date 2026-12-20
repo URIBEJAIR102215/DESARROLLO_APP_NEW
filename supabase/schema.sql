@@ -352,6 +352,13 @@ create index if not exists repro_hacienda_parto_idx on public.reproductive_event
 -- Lo ve toda la hacienda: no escribir precios de venta.
 alter table public.animals add column if not exists motivo_baja text;
 
+-- Registrar Animal: nacimiento, compra o lo que ya estaba en la finca (inventario).
+-- El precio de compra va en expenses, que solo ve el dueño.
+alter table public.animals drop constraint if exists animals_origin_check;
+alter table public.animals add constraint animals_origin_check check (origin in ('nacimiento', 'compra', 'inventario'));
+-- true = birth_date se calculó de una edad aproximada
+alter table public.animals add column if not exists nacimiento_aprox boolean not null default false;
+
 -- =====================================================================
 -- 7. TABLAS NUEVAS
 -- =====================================================================

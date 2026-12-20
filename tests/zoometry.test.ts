@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  calibrationFactor, checkMeasures, ellipsePerimeter, estimateFromPhotos, estimateFromTape, queteletKg, schaefferKg,
+  checkMeasures, ellipsePerimeter, estimateFromPhotos, estimateFromTape, queteletKg, schaefferKg,
 } from "@/lib/weight/zoometry";
+import { edadPorPeso, textoEdad } from "@/lib/weight/edad";
 
 describe("zoometría", () => {
   it("Schaeffer: 180 cm de perímetro y 150 cm de largo ≈ 450 kg", () => {
@@ -44,13 +45,28 @@ describe("zoometría", () => {
     expect(checkMeasures(20, 150)).toMatch(/perímetro/);
     expect(checkMeasures(180, 150)).toBeNull();
   });
-  it("calibración contra báscula", () => {
-    const c = calibrationFactor([
-      { method: "ia_foto", weight_kg: 400, recorded_at: "2026-12-01T12:00:00Z", animal_id: "a" },
-      { method: "bascula", weight_kg: 420, recorded_at: "2026-12-03T12:00:00Z", animal_id: "a" },
-      { method: "bascula", weight_kg: 999, recorded_at: "2026-12-03T12:00:00Z", animal_id: "b" },
-    ]);
-    expect(c).toEqual({ factor: 1.05, pairs: 1 });
-    expect(calibrationFactor([])).toBeNull();
+});
+
+describe("edad según el peso", () => {
+  it("da un rango, nunca una edad exacta, y más ancho si el margen crece", () => {
+    const e = edadPorPeso(100, 8); // 203 a 238 lb
+    expect(e).toEqual({ desde: 1, hasta: 6, etapa: "Ternero" });
+    expect(textoEdad(e)).toBe("Entre 1 y 6 meses");
+    const ancho = edadPorPeso(100, 40);
+    expect(ancho.desde).toBeLessThanOrEqual(e.desde);
+    expect(ancho.hasta!).toBeGreaterThan(e.hasta!);
+  });
+  it("con un animal grande no inventa un máximo", () => {
+    const e = edadPorPeso(448.4, 35.9);
+    expect(e).toEqual({ desde: 12, hasta: null, etapa: "Joven o adulto" });
+    expect(textoEdad(e)).toBe("1 año o más");
+    expect(textoEdad(edadPorPeso(900, 70))).toBe("2 años o más");
+    expect(textoEdad(edadPorPeso(35, 3))).toBe("Menos de 1 mes");
+  });
+  it("el rango siempre tiene sentido", () => {
+    for (let kg = 20; kg < 1200; kg += 5) {
+      const e = edadPorPeso(kg, kg * 0.1);
+      if (e.hasta !== null) expect(e.hasta).toBeGreaterThan(e.desde);
+    }
   });
 });

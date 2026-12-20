@@ -18,10 +18,10 @@ import { StatusBlock } from "@/components/ficha/status";
 import { WeightsSection } from "@/components/ficha/weights";
 import { ButtonLink } from "@/components/ui/button";
 import { useRol } from "@/lib/auth/session";
-import { CATEGORY_LABEL } from "@/lib/db/animals";
+import { CATEGORY_LABEL, edadAnimal } from "@/lib/db/animals";
 import { getDB } from "@/lib/db/dexie";
 import type { Animal } from "@/lib/db/types";
-import { formatAge, formatDateEC } from "@/lib/dates/dates";
+import { formatDateEC } from "@/lib/dates/dates";
 
 function MiniAnimal({ animal, caption }: { animal: Animal; caption?: string }) {
   return (
@@ -29,7 +29,7 @@ function MiniAnimal({ animal, caption }: { animal: Animal; caption?: string }) {
       <AnimalPhoto animal={animal} className="size-14 shrink-0 rounded-lg" />
       <div className="min-w-0">
         <p className="truncate text-base font-semibold">{animal.name}</p>
-        <p className="text-base text-tenue">{caption ?? formatAge(animal.birth_date)}</p>
+        <p className="text-base text-tenue">{caption ?? edadAnimal(animal)}</p>
       </div>
     </Link>
   );
@@ -72,9 +72,9 @@ function Ficha() {
             <p className="text-2xl font-bold leading-tight">{animal.name}</p>
             <p className="text-base">
               {CATEGORY_LABEL[animal.category]}
-              {animal.sex && animal.category === "ternero" ? ` ${animal.sex}` : ""}, {formatAge(animal.birth_date)}
+              {animal.sex && animal.category === "ternero" ? ` ${animal.sex}` : ""}, {edadAnimal(animal)}
             </p>
-            {animal.birth_date && <p className="text-base text-tenue">Nació el {formatDateEC(animal.birth_date)}</p>}
+            {animal.birth_date && !animal.nacimiento_aprox && <p className="text-base text-tenue">Nació el {formatDateEC(animal.birth_date)}</p>}
             {animal.notes && <p className="mt-1 whitespace-pre-line text-base">{animal.notes}</p>}
           </div>
           <EditAnimal animal={animal} />
@@ -94,7 +94,7 @@ function Ficha() {
           </div>
         )}
         {female && animal.status === "activo" && (
-          <ButtonLink href={`/ganado/nuevo?modo=nacimiento&madre=${animal.id}`} variant="suave" Icon={Baby}>
+          <ButtonLink href={`/ganado/nuevo?madre=${animal.id}`} variant="suave" Icon={Baby}>
             Registrar cría
           </ButtonLink>
         )}

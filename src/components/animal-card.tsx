@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { CATEGORY_LABEL, STATUS_LABEL } from "@/lib/db/animals";
+import { CATEGORY_LABEL, edadAnimal, STATUS_LABEL } from "@/lib/db/animals";
 import type { Animal } from "@/lib/db/types";
-import { formatAge } from "@/lib/dates/dates";
 import type { AlertLevel } from "@/lib/alerts/alerts";
 import { AnimalPhoto } from "./animal-photo";
 
@@ -28,7 +27,7 @@ export function AnimalCard({ animal, level }: { animal: Animal; level?: AlertLev
       <div className="px-3 pb-3 pt-2">
         <p className="truncate text-lg font-bold leading-tight">{animal.name}</p>
         <p className="text-sm leading-snug text-tenue">
-          {inactive ? STATUS_LABEL[animal.status] : `${CATEGORY_LABEL[animal.category]}, ${formatAge(animal.birth_date)}`}
+          {inactive ? STATUS_LABEL[animal.status] : `${CATEGORY_LABEL[animal.category]}, ${edadAnimal(animal)}`}
         </p>
       </div>
     </Link>

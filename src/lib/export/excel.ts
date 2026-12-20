@@ -5,7 +5,7 @@
  * Los pesos van en kg y lb, como en el resto de la app.
  */
 import { HEALTH_LABELS } from "@/lib/alerts/alerts";
-import { CATEGORY_LABEL, STATUS_LABEL } from "@/lib/db/animals";
+import { CATEGORY_LABEL, ORIGEN_LABEL, STATUS_LABEL } from "@/lib/db/animals";
 import { getDB, type GanaderiaDB } from "@/lib/db/dexie";
 import { methodLabel } from "@/lib/db/weights";
 import type {
@@ -71,8 +71,9 @@ export function buildSheets(data: ExportData, animalId?: string, conGastos = tru
           Nombre: a.name,
           Categoría: CATEGORY_LABEL[a.category],
           Sexo: v(a.sex),
-          Origen: a.origin === "nacimiento" ? "Nació en la finca" : "Inventario inicial",
+          Origen: ORIGEN_LABEL[a.origin],
           "Fecha de nacimiento": v(a.birth_date),
+          "Fecha aproximada": a.nacimiento_aprox ? "Sí" : null,
           Madre: name(a.mother_id),
           Estado: STATUS_LABEL[a.status],
           "Fecha de baja": v(a.status_date),

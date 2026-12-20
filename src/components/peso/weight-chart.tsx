@@ -92,9 +92,11 @@ export function WeightChart({ records }: { records: WeightRecord[] }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <figcaption className="text-sm text-tenue">
-        Las barritas sobre los puntos naranjas muestran el margen de la estimación.
-      </figcaption>
+      {has("ia_foto") && (
+        <figcaption className="text-sm text-tenue">
+          Las barritas sobre los puntos naranjas muestran el margen de la estimación.
+        </figcaption>
+      )}
     </figure>
   );
 }
