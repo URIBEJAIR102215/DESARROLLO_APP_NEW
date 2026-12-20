@@ -135,7 +135,7 @@ por eso se usa un túnel. Hazlo con los pasos 1.1 a 1.5 ya listos.
 1. Vercel → **Add New → Project** → importa `DESARROLLO_APP_NEW` desde GitHub.
 2. Framework: **Next.js** (lo detecta solo). Build Command y Output: déjalos por defecto.
 3. **Environment Variables:** agrega `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-   para *Production* y *Preview*.
+   para *Production* y *Preview* (y `NEXT_PUBLIC_TURNSTILE_SITE_KEY` si activas la sección 3.1).
 4. **Deploy.** Al terminar te da un link como `https://mi-ganado.vercel.app`.
 5. Copia ese link en Supabase → Authentication → URL Configuration → **Site URL**.
 6. Rama de producción: Settings → Git → **Production Branch = `main`**. Cada PR genera su propio link de prueba
@@ -146,6 +146,31 @@ por eso se usa un túnel. Hazlo con los pasos 1.1 a 1.5 ya listos.
 
 **Alternativa Netlify:** Add new site → Import from Git → mismas dos variables → Deploy. Netlify detecta Next.js
 con su runtime oficial. No la probamos en este proyecto: Vercel es la opción recomendada.
+
+### 3.1 Protección contra bots y correos (antes de abrir la app a todos)
+
+Cualquiera puede pedir un código al correo (sin invitación no ve nada, pero gasta tus correos). Haz estos tres pasos:
+
+1. **Turnstile (casilla "No soy un robot", gratis):**
+   - Cloudflare → **Turnstile → Add widget**. Dominio: el de Vercel (por ejemplo `mi-ganado.vercel.app`) y, para probar
+     en tu PC, `localhost`. Modo: *Managed*.
+   - Copia la **Site key** en Vercel como `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (Production y Preview) y haz *Redeploy*.
+   - Supabase → **Authentication → Attack Protection → Enable Captcha protection** → proveedor *Turnstile* → pega la
+     **Secret key** de Cloudflare. La Secret key va solo en Supabase, nunca en Vercel ni en `.env`.
+   - Hazlo en ese orden: si activas el captcha en Supabase sin la variable en Vercel, nadie podrá pedir el código.
+   - Sin la variable, la casilla no aparece y el inicio de sesión funciona igual (así se prueba en local).
+2. **SMTP propio:** el correo de prueba de Supabase manda muy pocos mensajes por hora. Supabase → **Authentication →
+   Emails → SMTP Settings** con un proveedor (Resend, Brevo, etc.) y un remitente de tu dominio.
+3. **Límites de Auth:** Supabase → **Authentication → Rate Limits**. Valores sugeridos: correos por hora según tu
+   SMTP (por ejemplo 30), verificaciones de código 30 cada 5 minutos por IP, y deja el intervalo mínimo entre
+   códigos al mismo correo en 60 segundos.
+
+### 3.2 Cabeceras de seguridad
+
+`next.config.ts` manda en todas las rutas `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options`,
+`Referrer-Policy` y `Permissions-Policy: camera=(self), microphone=(), geolocation=()`. Vercel las respeta porque la app
+no es export estático. Para revisarlas: `curl -I https://TU-LINK.vercel.app/` o DevTools → Network → el documento →
+*Response Headers*. Si usas un dominio propio para Supabase, la CSP ya lo incluye al leer `NEXT_PUBLIC_SUPABASE_URL`.
 
 ## 4. Comprobar que quedó bien (5 minutos)
 

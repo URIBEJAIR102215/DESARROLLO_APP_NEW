@@ -1,15 +1,22 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Acceso } from "@/lib/auth/session";
+import { esSinSenal, mensajeBase, type ErrorNube } from "./errores";
 import { columnasDe, FILAS_POR_PAGINA } from "./pull";
 import { getSupabase, PHOTO_BUCKET } from "./supabase-client";
 import { NetworkError, type SyncBackend } from "./sync-engine";
 
 /** Distingue "no hay red" de un error real (validación, permisos...). */
-function wrap(error: { message: string; name?: string } | null) {
+function wrap(error: ErrorNube | null) {
   if (!error) return;
-  if (error.name === "AuthRetryableFetchError" || /fetch|network|timeout/i.test(error.message)) throw new NetworkError(error.message);
-  throw new Error(error.message);
+  if (esSinSenal(error)) throw new NetworkError(error.message);
+  throw new Error(mensajeBase(error));
 }
+
+// La marca de descarga va dentro del filtro de texto de .or(): solo se acepta
+// si tiene la forma esperada (fecha ISO y uuid), para que no cambie el filtro.
+const FECHA = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const marcaValida = (m: { hora: string; id: string }) => FECHA.test(m.hora) && UUID.test(m.id);
 
 /** Los llena o los calcula el servidor: se descargan, pero no se mandan. */
 const DEL_SERVIDOR = ["hacienda_id", "registrado_por", "actualizado_por", "server_updated_at", "costo_ml"];
@@ -38,6 +45,7 @@ export function createSupabaseBackend(supabase: SupabaseClient | null = getSupab
     async descargar(table, desde) {
       const { hora, id } = columnasDe(table);
       let q = supabase.from(table).select("*").order(hora).order(id).limit(FILAS_POR_PAGINA);
+      if (desde && !marcaValida(desde)) throw new Error("La marca de descarga no es válida.");
       if (desde) q = q.or(`${hora}.gt."${desde.hora}",and(${hora}.eq."${desde.hora}",${id}.gt.${desde.id})`);
       const { data, error } = await q;
       wrap(error);

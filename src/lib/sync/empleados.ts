@@ -2,6 +2,7 @@
  * Empleados e invitaciones. Viven solo en la nube y solo el dueño los ve: los
  * permisos los comprueba Supabase (RLS y funciones), no esta pantalla.
  */
+import { mensajeBase, type ErrorNube } from "./errores";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "./supabase-client";
 
@@ -30,9 +31,9 @@ function nube(cliente: SupabaseClient | null = getSupabase()): SupabaseClient {
   return cliente;
 }
 
-function revisar(error: { message: string } | null) {
+function revisar(error: ErrorNube | null) {
   if (!error) return;
-  throw new Error(/fetch|network|timeout/i.test(error.message) ? "No hay señal. Inténtalo otra vez." : error.message);
+  throw new Error(mensajeBase(error));
 }
 
 export async function listarEmpleados(cliente?: SupabaseClient): Promise<Empleado[]> {

@@ -8,8 +8,9 @@ import { Field, inputClass } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { activarCuenta, consultarEntrada, type Entrada } from "@/lib/auth/access";
 import { getCuenta } from "@/lib/auth/session";
-import { aceptarInvitacion, sendLoginCode, signOut, useSessionEmail, verifyLoginCode } from "@/lib/sync/auth";
+import { aceptarInvitacion, sendLoginCode, signOut, TURNSTILE_SITE_KEY, useSessionEmail, verifyLoginCode } from "@/lib/sync/auth";
 import { createSupabaseBackend } from "@/lib/sync/supabase-backend";
+import { Turnstile } from "./turnstile";
 
 export const registros = (n: number) => `${n} ${n === 1 ? "registro" : "registros"}`;
 
@@ -226,6 +227,9 @@ export function LoginForm({
   const [email, setEmail] = useState(fijo ?? "");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"correo" | "codigo">("correo");
+  // Verificación anti-robots, solo si está configurada (NEXT_PUBLIC_TURNSTILE_SITE_KEY)
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [casilla, setCasilla] = useState(0);
 
   if (step === "correo") {
     return (
@@ -241,10 +245,22 @@ export function LoginForm({
             className={inputClass}
           />
         </Field>
+        {TURNSTILE_SITE_KEY && online && <Turnstile key={casilla} siteKey={TURNSTILE_SITE_KEY} onToken={setCaptcha} />}
         <Button
           Icon={Mail}
-          disabled={busy || !email.includes("@") || !online}
-          onClick={() => run(async () => { await sendLoginCode(email); setStep("codigo"); })}
+          disabled={busy || !email.includes("@") || !online || (!!TURNSTILE_SITE_KEY && !captcha)}
+          onClick={() =>
+            run(async () => {
+              try {
+                await sendLoginCode(email, captcha);
+                setStep("codigo");
+              } finally {
+                // Cada token sirve una vez: si hay que pedir otro código, casilla nueva
+                setCaptcha(null);
+                setCasilla((n) => n + 1);
+              }
+            })
+          }
         >
           Enviar código
         </Button>

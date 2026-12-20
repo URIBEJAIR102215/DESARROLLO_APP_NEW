@@ -249,6 +249,10 @@ describe("lo que se le pide a Supabase", () => {
       `(server_updated_at.gt."2026-12-20T12:00:00.123456+00:00",and(server_updated_at.eq."2026-12-20T12:00:00.123456+00:00",id.gt.${HACIENDA}))`,
     );
     expect(pedidos[0].url.searchParams.get("order")).toBe("server_updated_at.asc,id.asc");
+    // Una marca rara no llega al filtro
+    await expect(b.descargar("animals", { hora: '2026-12-20",id.gt.0', id: HACIENDA })).rejects.toThrow(/no es válida/);
+    await expect(b.descargar("animals", { hora: "2026-12-20T12:00:00Z", id: "x),or(id.gt.0" })).rejects.toThrow(/no es válida/);
+    expect(pedidos).toHaveLength(1);
     await b.upsert("solicitudes_baja", { id: "1", motivo: "venta", estado: "pendiente" });
     expect(new Headers(pedidos[1].init?.headers).get("prefer")).toContain("resolution=ignore-duplicates");
     expect(JSON.parse(String(pedidos[1].init?.body))).toEqual({ id: "1", motivo: "venta" });
