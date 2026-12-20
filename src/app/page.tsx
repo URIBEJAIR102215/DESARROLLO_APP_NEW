@@ -14,15 +14,14 @@ import { VisualSearch } from "@/components/home/visual-search";
 import { Choice } from "@/components/ui/field";
 import { useRol } from "@/lib/auth/session";
 import { buildAlerts, worstLevelByAnimal, type AlertLevel } from "@/lib/alerts/alerts";
-import { daysBetween, todayISO } from "@/lib/dates/dates";
+import { todayISO } from "@/lib/dates/dates";
 import { getDB } from "@/lib/db/dexie";
 import { ANIMAL_CATEGORIES, type AnimalCategory } from "@/lib/db/types";
 import { REPRO_LABEL } from "@/components/ficha/reproduction";
+import { ordenarAnimales, type Orden } from "@/lib/search/ordenar";
 
 const LABELS: Record<AnimalCategory, string> = { vaca: "Vacas", toro: "Toros", ternero: "Terneros" };
 type Urg = "todas" | AlertLevel;
-type Edad = "todas" | "menos1" | "1a3" | "mas3";
-type Orden = "nombre" | "jovenes" | "viejos" | "recientes";
 
 export default function Inicio() {
   const today = todayISO();
@@ -40,7 +39,6 @@ export default function Inicio() {
   const [q, setQ] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [urg, setUrg] = useState<Urg>("todas");
-  const [edad, setEdad] = useState<Edad>("todas");
   const [orden, setOrden] = useState<Orden>("nombre");
 
   const active = useMemo(() => (data?.animals ?? []).filter((a) => a.status === "activo"), [data]);
@@ -69,31 +67,18 @@ export default function Inicio() {
     return ev;
   }, [data, alerts]);
 
-  const filtering = q.trim() !== "" || urg !== "todas" || edad !== "todas" || orden !== "nombre";
+  // Con los filtros abiertos también se muestra la lista, para que "Nombre (A–Z)" se vea al elegirlo
+  const filtering = showFilters || q.trim() !== "" || urg !== "todas" || orden !== "nombre";
   const results = useMemo(() => {
     if (!filtering) return [];
     const term = q.trim().toLocaleLowerCase("es");
-    const ageDays = (b?: string | null) => (b ? daysBetween(b, today) : null);
     const list = active.filter((a) => {
       if (term && !a.name.toLocaleLowerCase("es").includes(term)) return false;
       if (urg !== "todas" && levels.get(a.id) !== urg) return false;
-      if (edad !== "todas") {
-        const d = ageDays(a.birth_date);
-        if (d === null) return false;
-        if (edad === "menos1" && d >= 365) return false;
-        if (edad === "1a3" && (d < 365 || d > 3 * 365)) return false;
-        if (edad === "mas3" && d <= 3 * 365) return false;
-      }
       return true;
     });
-    const byBirth = (a?: string | null) => a ?? "";
-    return list.sort((a, b) => {
-      if (orden === "jovenes") return byBirth(b.birth_date).localeCompare(byBirth(a.birth_date));
-      if (orden === "viejos") return (byBirth(a.birth_date) || "9").localeCompare(byBirth(b.birth_date) || "9");
-      if (orden === "recientes") return b.created_at.localeCompare(a.created_at);
-      return a.name.localeCompare(b.name, "es");
-    });
-  }, [filtering, q, urg, edad, orden, active, levels, today]);
+    return ordenarAnimales(list, orden);
+  }, [filtering, q, urg, orden, active, levels]);
 
   const counts = Object.fromEntries(
     ANIMAL_CATEGORIES.map((c) => [c, active.filter((a) => a.category === c).length]),
@@ -155,30 +140,16 @@ export default function Inicio() {
                 { value: "verde", label: "Verde" },
               ]}
             />
-            <p className="text-base font-semibold">Edad</p>
-            <Choice<Edad>
-              name="Edad"
-              value={edad}
-              onChange={setEdad}
-              columns={4}
-              options={[
-                { value: "todas", label: "Todas" },
-                { value: "menos1", label: "< 1 año" },
-                { value: "1a3", label: "1 a 3" },
-                { value: "mas3", label: "> 3" },
-              ]}
-            />
-            <p className="text-base font-semibold">Ordenar por fecha</p>
+            <p className="text-base font-semibold">Ordenar por</p>
             <Choice<Orden>
               name="Orden"
               value={orden}
               onChange={setOrden}
-              columns={2}
+              columns={1}
               options={[
-                { value: "nombre", label: "Nombre" },
-                { value: "jovenes", label: "Más jóvenes" },
-                { value: "viejos", label: "Más viejos" },
-                { value: "recientes", label: "Registro reciente" },
+                { value: "nombre", label: "Nombre (A–Z)" },
+                { value: "jovenes", label: "Edad: más joven primero" },
+                { value: "mayores", label: "Edad: mayor primero" },
               ]}
             />
           </div>
