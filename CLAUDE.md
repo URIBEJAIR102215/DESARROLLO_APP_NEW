@@ -41,6 +41,7 @@ src/app/                 Rutas. Cada pestaña es una carpeta:
   ganado/                Inventario, registro y ficha (?id=)
   salud/                 Salud y cuidados (Fase 3)
   peso/                  Peso IA (Fase 4)
+  leche/                 Leche diaria + Excel por mes (mejora-salud-leche)
   cuenta/                Inicio de sesión para respaldar en la nube
 src/components/          Piezas de interfaz compartidas (ui/, sync, barra inferior)
 src/lib/db/              Dexie, tipos, repositorio (saveRecord, attachPhoto, ...)
@@ -60,9 +61,15 @@ en el teléfono** y abran sin internet.
 2. **Fotos:** generales ~250–300 KB + miniatura; fotos de peso IA en alta calidad (`processPhoto(file, kind)`).
 3. **3 fechas separadas:** `event_date` (editable), `created_at` (automática), `photo_taken_at` (EXIF).
 4. **Criterio veterinario:** la app **nunca** inventa intervalos de vacunas ni desparasitación. El próximo
-   control lo pone el usuario (botones rápidos 30 días / 3 meses / 6 meses / 1 año o fecha manual).
-5. **Categorías separadas:** Desparasitación, Vacunación, Vitaminas, Tratamientos. El control reproductivo
-   va aparte.
+   control lo pone el usuario (botones rápidos 30 días / 3 meses / 9 meses / 1 año o fecha manual).
+   Excepción pedida por el dueño: el **parto** se calcula solo a 283 días de la monta (promedio, ±10 días).
+5. **Apartados de Salud:** "Desparasitación y vitaminas" (juntas, en 2 dosis con la vitamina días después,
+   o solo una), "Vacunación" y "Preñez" (toro + fecha de monta obligatorios). En la BD siguen las categorías
+   `desparasitacion` / `vitaminas` / `vacunacion` (`tratamiento` solo para datos viejos); la preñez va en
+   `reproductive_events`. Ya no se piden días de retiro.
+6b. **Leche:** un registro por día (`milk_records`): litros, precio por litro (se precarga con el último),
+   foto de evidencia. Excel aparte con una hoja por mes.
+6c. **Alertas:** una vaca a 15 días o menos de su parto estimado va primero, con máxima prioridad.
 6. **Sin aretes:** nombre + foto obligatorios.
 7. **Todo se escribe primero en Dexie** con `saveRecord()` / `attachPhoto()`; nunca directo a Supabase.
 
@@ -70,7 +77,7 @@ en el teléfono** y abran sin internet.
 
 - Botones de **mínimo 56 px** de alto, texto de 18 px o más, alto contraste.
 - Ícono + palabra corta en cada acción. **Máximo 3 toques** para cualquier tarea.
-- Barra inferior fija con 4 pestañas: **Inicio, Peso IA, Ganado, Salud**.
+- Barra inferior fija con 5 pestañas: **Inicio, Peso IA, Ganado, Salud, Leche**.
 - Colores del semáforo: rojo = urgente (vencido u hoy), amarillo = próximos 7 días, verde = al día.
 
 ## 6. Reglas de honestidad (cero funciones ficticias)

@@ -82,6 +82,11 @@ export interface HealthRecord extends SyncedRow {
   thumbnail_url?: string | null;
   photo_taken_at?: ISODateTime | null;
   notes?: string | null;
+  /**
+   * Qué toca en el próximo control cuando NO es lo mismo que se aplicó
+   * (ej.: hoy desparasitante, la próxima semana la vitamina). null = lo mismo.
+   */
+  next_category?: HealthCategory | null;
 }
 
 export interface Expense extends SyncedRow {
@@ -103,6 +108,18 @@ export interface ReproductiveEvent extends SyncedRow {
   notes?: string | null;
 }
 
+/** Leche de la finca en un día (una fila por fecha). */
+export interface MilkRecord extends SyncedRow {
+  record_date: ISODate;
+  liters: number;
+  /** Precio por litro en USD de ese día (se precarga con el último usado) */
+  price_per_liter?: number | null;
+  photo_url?: string | null;
+  thumbnail_url?: string | null;
+  photo_taken_at?: ISODateTime | null;
+  notes?: string | null;
+}
+
 /** Mapa tabla → tipo de fila. Sirve para tipar el repositorio y la sync. */
 export interface SyncedTables {
   animals: Animal;
@@ -110,6 +127,7 @@ export interface SyncedTables {
   health_records: HealthRecord;
   expenses: Expense;
   reproductive_events: ReproductiveEvent;
+  milk_records: MilkRecord;
 }
 export type SyncedTableName = keyof SyncedTables;
 
@@ -119,6 +137,7 @@ export const SYNCED_TABLES: SyncedTableName[] = [
   "health_records",
   "expenses",
   "reproductive_events",
+  "milk_records",
 ];
 
 /**
