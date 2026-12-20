@@ -39,6 +39,8 @@ const CLAVE_UNICA: Partial<Record<string, string[]>> = {
   registros_leche: ["fecha"],
   precios_leche: ["vigente_desde"],
   precios_productos_salud: ["producto_id", "vigente_desde"],
+  // El mismo producto creado en dos teléfonos sin señal (el primero es un índice de Dexie)
+  productos_salud: ["categoria", "nombre"],
 };
 
 /** Fila local con la misma clave única pero otro id. */

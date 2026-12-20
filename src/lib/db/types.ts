@@ -105,10 +105,15 @@ export interface Expense extends SyncedRow {
   notes?: string | null;
 }
 
+export type MetodoServicio = "monta_natural" | "inseminacion";
+
 export interface ReproductiveEvent extends SyncedRow {
   animal_id: string;
   event_type: ReproEventType;
+  /** Toro (monta natural) o código/nombre de la pajilla (inseminación) */
   bull_name_or_id?: string | null;
+  /** null en datos viejos = monta natural */
+  metodo_servicio?: MetodoServicio | null;
   event_date: ISODate;
   estimated_birth_date?: ISODate | null;
   calf_id?: string | null;
@@ -165,6 +170,9 @@ export interface CostoSalud {
   dosis_ml: number;
   costo_ml: number;
   costo_total: number;
+  /** Precio y ml del frasco con que se calculó (no cambian después) */
+  precio_frasco?: number | null;
+  ml_frasco?: number | null;
 }
 
 export const MOTIVOS_BAJA = ["fallecimiento", "venta", "error_registro"] as const;

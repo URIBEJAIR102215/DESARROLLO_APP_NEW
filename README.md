@@ -56,8 +56,8 @@ tests/                       Pruebas con Vitest
 ## Cómo probar la Fase 3
 
 1. Con al menos 2 vacas registradas, ve a **Salud > En grupo**, elige las dos (o "Elegir los N").
-2. **Desparasitación**, producto, botón **30 días**. En "Más datos" pon retiro de leche y costo por animal. Guarda.
-3. En **Inicio** el semáforo las muestra en verde. En la ficha de cada vaca aparece el retiro activo y el gasto de salud.
+2. **Desparasitar / Vitamina** > "Solo desparasitante", producto y sus ml aplicados, botón **30 días**. Guarda.
+3. En **Inicio** el semáforo las muestra en verde.
 4. Registra una vacuna con fecha pasada y próximo control = hoy: aparece en **rojo**. Tócala: Salud abre con ese animal y
    "Vacunación" ya elegidos. Guarda el nuevo control y la alerta roja pasa a verde.
 5. En Salud, busca un nombre que no existe: el botón **Registrar "nombre"** lo crea sin salir del formulario.
@@ -78,6 +78,18 @@ tests/                       Pruebas con Vitest
    motivo y el botón "Reintentar lo que falló".
 
 > El peso por fotos es una **estimación** (fórmula de Schaeffer). Para vender por peso, usa báscula.
+
+## Cómo probar Salud con costos (Fase 5 de `docs/PLAN_ROLES_Y_MEJORAS.md`)
+
+1. Registra 2 vacas y un toro. **Salud > Desparasitar / Vitamina**, "Juntas", las 2 vacas en grupo.
+2. Desparasitante "Ivermectina 1%" con **10** ml. En **Adicional**: 500 ml totales y precio 40. Dice "Costo por animal:
+   $0,80". La vitamina sin precio dice "Pendiente de precio". Guarda.
+3. En la ficha de una vaca, Salud muestra "Costo: $0,80" y Gastos lo suma. Vuelve a Salud: **Repetir último producto**
+   llena todo de nuevo; al escribir "iver" se sugiere el producto y su última dosis.
+4. **Vacunación:** al escribir aparecen las vacunas de `src/lib/salud/vacunas.ts`. No hay campo de costo.
+5. **Preñez:** solo salen hembras de 15 meses o más. En "Monta natural" el toro se elige de la lista; sin toros aparece
+   **Registrar Animal**. En "Inseminación artificial (IA)" se escribe la pajilla.
+6. Como **Empleado** (selector de prueba): hay ml del frasco, pero no precio ni costo.
 
 ## Cómo probar los roles (Fases 2 y 3 de `docs/PLAN_ROLES_Y_MEJORAS.md`)
 

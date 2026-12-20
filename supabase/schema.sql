@@ -269,6 +269,12 @@ create table if not exists public.reproductive_events (
 
 create index if not exists repro_animal_idx on public.reproductive_events (animal_id, event_date desc);
 
+-- Monta natural (bull_name_or_id = toro) o inseminación (bull_name_or_id = pajilla). null = datos viejos (monta).
+alter table public.reproductive_events add column if not exists metodo_servicio text;
+alter table public.reproductive_events drop constraint if exists reproductive_events_metodo_check;
+alter table public.reproductive_events add constraint reproductive_events_metodo_check
+  check (metodo_servicio is null or metodo_servicio in ('monta_natural', 'inseminacion'));
+
 drop trigger if exists reproductive_events_updated_at on public.reproductive_events;
 create trigger reproductive_events_updated_at before update on public.reproductive_events
   for each row execute function public.set_updated_at();
@@ -461,6 +467,9 @@ create table if not exists public.costos_salud (
   calculado_at       timestamptz not null default now(),
   server_updated_at  timestamptz not null default now()
 );
+-- Foto fija del precio y del frasco con que se calculó cada costo
+alter table public.costos_salud add column if not exists precio_frasco numeric(10, 2);
+alter table public.costos_salud add column if not exists ml_frasco numeric(8, 2);
 create index if not exists costos_salud_descarga_idx on public.costos_salud (hacienda_id, server_updated_at);
 create index if not exists costos_salud_producto_idx on public.costos_salud (producto_id);
 
@@ -704,15 +713,17 @@ as $$
 declare
   h public.health_records;
   v_costo numeric;
+  v_precio numeric;
+  v_ml numeric;
 begin
   select * into h from public.health_records where id = p_registro;
   if h.id is null then return; end if;
 
   if h.producto_id is not null and h.dosis_ml is not null then
-    select c.costo_ml into v_costo from public.costos_salud c
+    select c.costo_ml, c.precio_frasco, c.ml_frasco into v_costo, v_precio, v_ml from public.costos_salud c
     where c.health_record_id = p_registro and c.producto_id = h.producto_id;
     if v_costo is null then
-      select p.costo_ml into v_costo from public.precios_productos_salud p
+      select p.costo_ml, p.precio_frasco, p.ml_frasco into v_costo, v_precio, v_ml from public.precios_productos_salud p
       where p.producto_id = h.producto_id and p.vigente_desde <= h.event_date
       order by p.vigente_desde desc limit 1;
     end if;
@@ -723,10 +734,11 @@ begin
     return;
   end if;
 
-  insert into public.costos_salud (health_record_id, hacienda_id, producto_id, dosis_ml, costo_ml, costo_total)
-  values (h.id, h.hacienda_id, h.producto_id, h.dosis_ml, v_costo, round(h.dosis_ml * v_costo, 2))
+  insert into public.costos_salud (health_record_id, hacienda_id, producto_id, dosis_ml, costo_ml, costo_total, precio_frasco, ml_frasco)
+  values (h.id, h.hacienda_id, h.producto_id, h.dosis_ml, v_costo, round(h.dosis_ml * v_costo, 2), v_precio, v_ml)
   on conflict (health_record_id) do update
     set producto_id = excluded.producto_id, dosis_ml = excluded.dosis_ml, costo_ml = excluded.costo_ml,
+        precio_frasco = excluded.precio_frasco, ml_frasco = excluded.ml_frasco,
         costo_total = excluded.costo_total, calculado_at = now(), server_updated_at = now();
 end;
 $$;
@@ -1014,10 +1026,10 @@ begin
   execute format('create policy finanzas_leche_reabrir on public.finanzas_leche for delete to authenticated using (%s)', dueno);
   execute format('create policy costos_salud_ver on public.costos_salud for select to authenticated using (%s)', dueno);
 
-  -- Catálogo: todos lo leen, el dueño lo mantiene
+  -- Catálogo (sin dinero): todos lo leen y agregan productos al registrar; solo el dueño borra
   execute format('create policy productos_salud_ver on public.productos_salud for select to authenticated using (%s)', hacienda);
-  execute format('create policy productos_salud_crear on public.productos_salud for insert to authenticated with check (%s)', dueno);
-  execute format('create policy productos_salud_editar on public.productos_salud for update to authenticated using (%s) with check (%s)', dueno, dueno);
+  execute format('create policy productos_salud_crear on public.productos_salud for insert to authenticated with check (%s)', hacienda);
+  execute format('create policy productos_salud_editar on public.productos_salud for update to authenticated using (%s) with check (%s)', hacienda, hacienda);
   execute format('create policy productos_salud_borrar on public.productos_salud for delete to authenticated using (%s)', dueno);
 
   -- Invitaciones: el dueño las ve y las revoca. Se crean y se canjean por función.

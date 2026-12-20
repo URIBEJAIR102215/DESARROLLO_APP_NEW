@@ -122,6 +122,11 @@ insert into public.health_records (id, animal_id, category, product_name, event_
   values ('00000000-0000-4000-8000-00000000b201', '00000000-0000-4000-8000-00000000a101', 'desparasitacion', 'Ivermectina', '2026-10-05',
           '00000000-0000-4000-8000-00000000a201', 10);
 insert into public.reproductive_events (animal_id, event_type, event_date) values ('00000000-0000-4000-8000-00000000a101', 'celo', '2026-10-05');
+insert into public.reproductive_events (animal_id, event_type, event_date, bull_name_or_id, metodo_servicio)
+  values ('00000000-0000-4000-8000-00000000a101', 'servicio_inseminacion', '2026-10-05', 'HO-1234', 'inseminacion');
+-- El empleado agrega un producto al catálogo (sin precio) y le corrige los ml
+insert into public.productos_salud (id, nombre, categoria, ml_frasco) values ('00000000-0000-4000-8000-00000000a202', 'Nutrimin', 'vitaminas', 250);
+update public.productos_salud set ml_frasco = 500 where id = '00000000-0000-4000-8000-00000000a202';
 insert into public.registros_leche (fecha, litros) values ('2026-10-01', 10), ('2026-10-20', 20);
 insert into public.solicitudes_baja (id, animal_id, motivo, fecha, nota, estado, creada_por) values
   ('00000000-0000-4000-8000-00000000b301', '00000000-0000-4000-8000-00000000a101', 'venta', '2026-10-06', 'Se la llevó el vecino', 'aprobada', '00000000-0000-4000-8000-0000000000a1'),
@@ -147,7 +152,11 @@ begin
     execute format('select count(*) from (select 1 from public.%I) x', t) into n;
     if n <> 0 then raise exception 'FALLA: el empleado lee %', t; end if;
   end loop;
-  if (select count(*) from public.productos_salud) <> 1 then raise exception 'FALLA: el empleado no ve el catálogo'; end if;
+  if (select count(*) from public.productos_salud) <> 2 then raise exception 'FALLA: el empleado no ve el catálogo'; end if;
+  if (select ml_frasco from public.productos_salud where nombre = 'Nutrimin') <> 500 then raise exception 'FALLA: el empleado no editó el catálogo'; end if;
+  delete from public.productos_salud;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALLA: el empleado borró del catálogo'; end if;
 
   begin
     insert into public.precios_leche (precio_litro, vigente_desde) values (9, '2026-11-01');
@@ -228,6 +237,9 @@ begin
   end if;
   update public.precios_productos_salud set precio_frasco = 100;
   if (select costo_total from public.costos_salud) <> 2.00 then raise exception 'FALLA: el costo no quedó congelado'; end if;
+  if (select (precio_frasco, ml_frasco) from public.costos_salud) is distinct from (10.00::numeric(10,2), 50.00::numeric(8,2)) then
+    raise exception 'FALLA: no quedó la foto fija del precio y del frasco';
+  end if;
 
   -- 10 L × 0,45 + 20 L × 0,50 = 14,50
   perform public.cerrar_mes_leche('2026-10-15');

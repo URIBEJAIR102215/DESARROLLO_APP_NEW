@@ -1,6 +1,6 @@
 # Plan: roles (`dueno` / `empleado`) y mejoras
 
-Creado en la Fase 0 y actualizado en las Fases 1 a 4, el 20-dic-2026. Rama `feat/roles-y-mejoras`, creada desde `0f6d1a8`
+Creado en la Fase 0 y actualizado en las Fases 1 a 5, el 20-dic-2026. Rama `feat/roles-y-mejoras`, creada desde `0f6d1a8`
 (rama local `mejora-auditoria-ux`), que es `main` más el rediseño visual.
 
 | Fase | Estado |
@@ -10,7 +10,8 @@ Creado en la Fase 0 y actualizado en las Fases 1 a 4, el 20-dic-2026. Rama `feat
 | 2. Datos del teléfono, sesión y sincronización | Hecha en el repo. **Falta probarla contra un Supabase real** |
 | 3. Control de acceso por rol en la interfaz | Hecha en el repo. Probada con el esquema real en un PostgreSQL local, **no en Supabase** |
 | 4. Búsqueda, Peso IA y registro de animales | Hecha en el repo. Probada con el esquema real en un PostgreSQL local, **no en Supabase** |
-| 5 en adelante | Pendientes. Cada una espera confirmación |
+| 5. Salud: productos con costo por ml, vacunas y preñez | Hecha en el repo. Probada con el esquema real en un PostgreSQL local, **no en Supabase** |
+| 6 en adelante | Pendientes. Cada una espera confirmación |
 
 **Qué está confirmado y qué es propuesta.** La sección 1 describe la app de hoy. La sección 2.1 es lo que ya está en
 `supabase/schema.sql` y la 2.2 lo que ya hace la app. En la sección 5, lo que sigue después de la Fase 4 son propuestas: los ajustes
@@ -265,27 +266,51 @@ Archivos nuevos: `src/lib/search/ordenar.ts`, `src/lib/weight/edad.ts`, `src/com
 - **Búsqueda:** un solo buscador que ignore tildes ("nata" no encuentra "Ñata") y un aviso cuando ninguna foto se parezca.
 - **Ganado:** abrir la lista ya filtrada al tocar Vacas, Toros o Terneros, y mostrar en la ficha quién registró al animal.
 
-### Pendiente: Salud y cierre
+### Fase 5: Salud (hecha)
 
-Al guardar en grupo, cada animal se guarda por separado. Si algo falla a la mitad, unos quedan registrados y otros no,
-y al repetir se duplican. Propuesta: guardar todo o nada, llenar Responsable con el nombre del usuario (editable) y
-pedir primero qué se va a registrar antes de mostrar el resto. También se actualiza la documentación.
+**Pantalla.** Los 3 apartados son tarjetas cuadradas en una fila (Desparasitar / Vitamina, Vacunación, Preñez). Al elegir
+uno aparece su título completo. Ningún apartado tiene ya el campo manual "Costo".
 
-- `src/app/salud/page.tsx`
-- `src/lib/db/health.ts`
-- `src/lib/db/repro.ts`
-- `tests/health.test.ts`
-- `tests/milk.test.ts` (ahí están las pruebas de preñez)
-- `e2e/offline.spec.ts`
-- `README.md`
-- `CLAUDE.md`
-- `DEPLOY.md`
+**Desparasitación y Vitamina.** Cada producto tiene su nombre "(coloca el nombre del producto)" y al lado los ml aplicados
+(1 cc = 1 ml). En "Adicional" van los ml totales del frasco y el precio del frasco completo, este solo para el dueño.
+
+| Pieza | Dónde queda |
+|---|---|
+| Catálogo con memoria | `productos_salud` (nombre, categoría, ml del frasco). El empleado también agrega y corrige ml |
+| Precio | `precios_productos_salud`, solo el dueño. Vale desde la fecha de la aplicación |
+| Aplicación | `health_records.product_name` (nombre_producto) y `dosis_ml` (ml_aplicados) |
+| Foto fija del costo | `costos_salud`: `ml_frasco` (ml_frasco_snapshot), `precio_frasco` (precio_frasco_snapshot) y `costo_total` (costo_calculado) |
+
+- **Fórmula:** `costo = precio_frasco / ml_frasco × ml_aplicados`. Sin precio, sin ml o con 0 ml queda `null` y se muestra
+  "Pendiente de precio", nunca $0,00. Un precio nuevo no cambia lo ya calculado.
+- El servidor calcula el costo (función `congelar_costo_salud`). En el teléfono del dueño se calcula igual para verlo sin
+  señal; al bajar, manda el del servidor. Si el dueño pone el precio después, se completan las aplicaciones pendientes.
+- Al escribir un producto ya usado se sugieren sus ml del frasco, la última dosis y (al dueño) su precio. **Repetir último
+  producto** llena el último desparasitante y/o vitamina con su dosis.
+- El costo de salud se suma en la sección Gastos de la ficha. Los gastos de salud viejos (costo manual) siguen en `expenses`.
+- Si se pone el precio sin los ml totales, la app pide los ml en vez de perder el precio.
+
+**Vacunación.** Lista sugerida en `src/lib/salud/vacunas.ts`, más las vacunas ya escritas; se puede escribir otra.
+
+**Preñez.** Hembras activas de 15 meses o más (o vacas sin fecha). Selector Monta natural / Inseminación artificial (IA).
+En monta, el toro debe ser un macho activo de 14 meses o más (o toro sin fecha); si no hay ninguno, se ofrece Registrar
+Animal. En inseminación se escribe el código o nombre de la pajilla. Las dos edades están en `src/lib/salud/elegibles.ts`.
+
+**Base de datos:** `reproductive_events.metodo_servicio`, `costos_salud.precio_frasco` y `ml_frasco`, la función de costo y
+las políticas del catálogo cambiaron. Hay que correr `schema.sql` antes de publicar.
+
+**No se hizo** (estaba como propuesta y no entró en lo pedido): guardar el grupo todo o nada y llenar Responsable solo.
+
+Archivos nuevos: `src/lib/db/productos.ts`, `src/lib/salud/vacunas.ts`, `src/lib/salud/elegibles.ts`,
+`src/components/salud/producto-field.tsx` y `tests/salud-productos.test.ts`.
 
 ### Lo que no se toca en ninguna fase
 
 `vitest.config.mts`, `playwright.config.ts`, `package.json` y `AGENTS.md`. No hacen falta librerías nuevas.
 
-## 6. Por confirmar antes de la Fase 5
+## 6. Por confirmar antes de la Fase 6
 
-1. **Contenido de la Fase 5:** ¿sigue Salud y cierre?
-2. **Respaldo en archivo:** sigue sin hacerse. Se recomienda porque protege los datos `Sin respaldo`.
+1. **Contenido de la Fase 6.** Propuestas pendientes: guardar el grupo todo o nada, Responsable automático y respaldo en
+   archivo (protege los datos `Sin respaldo`).
+2. **Vacunas:** Ecuador dejó de vacunar contra la fiebre aftosa en enero de 2026. Sigue en la lista para registrar
+   vacunas pasadas; se puede quitar en `src/lib/salud/vacunas.ts`.

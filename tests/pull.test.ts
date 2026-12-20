@@ -36,7 +36,11 @@ describe("dos teléfonos", () => {
   it("el empleado recibe el ganado y nunca pide ni guarda dinero", async () => {
     usar(DUENO);
     const luna = await registerAnimal({ mode: "inventario", name: "Luna", category: "vaca", photo }, dueno);
-    await registerHealth({ animalIds: [luna.id], category: "vacunacion", product_name: "Carbunco", event_date: "2026-12-10", cost_per_animal: 3 }, dueno);
+    await registerHealth(
+      { animalIds: [luna.id], category: "desparasitacion", product_name: "Ivermectina", event_date: "2026-12-10", producto: { ml_aplicados: 10, ml_frasco: 50, precio_frasco: 10 } },
+      dueno,
+    );
+    expect((await dueno.costos_salud.toArray())[0]).toMatchObject({ costo_total: 2, precio_frasco: 10, ml_frasco: 50 });
     await saveMilk({ record_date: "2026-12-10", liters: 10, price_per_liter: 0.45 }, dueno);
     nube.poner("finanzas_leche", { id: "c1", mes: "2026-11-01", monto_total: 100 });
     nube.poner("costos_salud", { health_record_id: "h1", costo_total: 2 });
@@ -48,6 +52,9 @@ describe("dos teléfonos", () => {
     expect(await syncEmpleado()).toMatchObject({ state: "ok" });
     expect((await empleado.animals.toArray()).map((a) => a.name)).toEqual(["Luna"]);
     expect(await empleado.health_records.count()).toBe(1);
+    // El catálogo sí le llega (sin dinero): nombre, ml del frasco y la dosis
+    expect((await empleado.productos_salud.toArray()).map((p) => [p.nombre, p.ml_frasco])).toEqual([["Ivermectina", 50]]);
+    expect((await empleado.health_records.toArray())[0].dosis_ml).toBe(10);
     expect((await listMilk(empleado)).map((d) => [d.liters, d.price_per_liter])).toEqual([[10, null]]);
     for (const t of ["expenses", "precios_leche", "precios_productos_salud", "finanzas_leche", "costos_salud"]) {
       expect(await empleado.table(t).count(), t).toBe(0);
@@ -62,9 +69,20 @@ describe("dos teléfonos", () => {
     await expect(saveMilk({ record_date: "2026-12-01", liters: 5, price_per_liter: 0.4 }, empleado)).rejects.toThrow(/dueño/);
     expect(await empleado.registros_leche.count()).toBe(0); // todo o nada
     await expect(
-      registerHealth({ animalIds: [a.id], category: "vacunacion", product_name: "X", event_date: "2026-12-01", cost_per_animal: 1 }, empleado),
+      registerHealth(
+        { animalIds: [a.id], category: "desparasitacion", product_name: "X", event_date: "2026-12-01", producto: { ml_frasco: 50, precio_frasco: 1 } },
+        empleado,
+      ),
     ).rejects.toThrow(/dueño/);
     expect(await empleado.health_records.count()).toBe(0);
+    expect(await empleado.productos_salud.count()).toBe(0);
+    // Sin precio sí puede: producto, ml y lote, y el costo queda pendiente
+    await registerHealth(
+      { animalIds: [a.id], category: "desparasitacion", product_name: "Albendazol", event_date: "2026-12-01", batch_lot: "L1", producto: { ml_aplicados: 5, ml_frasco: 100 } },
+      empleado,
+    );
+    expect(await empleado.productos_salud.count()).toBe(1);
+    expect(await empleado.costos_salud.count()).toBe(0);
     await expect(changeStatus(a.id, "vendido", "2026-12-01", null, empleado)).rejects.toThrow(/dueño/);
   });
 

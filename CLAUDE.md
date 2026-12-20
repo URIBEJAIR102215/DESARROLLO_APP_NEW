@@ -64,8 +64,9 @@ en el teléfono** y abran sin internet.
 4. **Criterio veterinario:** la app **nunca** inventa intervalos de vacunas ni desparasitación. El próximo
    control lo pone el usuario (botones rápidos 30 días / 3 meses / 9 meses / 1 año o fecha manual).
    Excepción pedida por el dueño: el **parto** se calcula solo a 283 días de la monta (promedio, ±10 días).
-5. **Apartados de Salud:** "Desparasitación y vitaminas" (juntas, en 2 dosis con la vitamina días después,
-   o solo una), "Vacunación" y "Preñez" (toro + fecha de monta obligatorios). En la BD siguen las categorías
+5. **Apartados de Salud:** "Desparasitación y Vitamina" (juntas, en 2 dosis con la vitamina días después,
+   o solo una; con ml aplicados y costo = precio del frasco / ml del frasco × ml, solo para el dueño), "Vacunación"
+   (lista en `src/lib/salud/vacunas.ts`, sin costo) y "Preñez" (monta con toro elegible o inseminación con pajilla). En la BD siguen las categorías
    `desparasitacion` / `vitaminas` / `vacunacion` (`tratamiento` solo para datos viejos); la preñez va en
    `reproductive_events`. Ya no se piden días de retiro.
 6a. **Roles:** `dueno` y `empleado`. El dinero va en tablas aparte (`TABLAS_FINANCIERAS`) que un empleado nunca guarda

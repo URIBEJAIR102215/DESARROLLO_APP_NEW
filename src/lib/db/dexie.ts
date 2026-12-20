@@ -79,6 +79,10 @@ export class GanaderiaDB extends Dexie {
         meta: "key",
       })
       .upgrade(separarLeche);
+    // v5: buscar las aplicaciones de un producto (dosis sugerida y costos pendientes)
+    this.version(5).stores({
+      health_records: "id, animal_id, category, event_date, next_due_date, group_application_id, producto_id",
+    });
   }
 }
 

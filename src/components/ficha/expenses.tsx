@@ -22,6 +22,16 @@ export function ExpensesSection({ animalId }: { animalId: string }) {
     [animalId],
     [],
   );
+  // Lo que costaron sus desparasitaciones y vitaminas (calculado por ml)
+  const salud = useLiveQuery(
+    async () => {
+      const aplicaciones = await getDB().health_records.where("animal_id").equals(animalId).filter((h) => !!h.producto_id).toArray();
+      const costos = await getDB().costos_salud.bulkGet(aplicaciones.map((h) => h.id));
+      return aplicaciones.map((h, i) => ({ h, costo: costos[i]?.costo_total ?? null }));
+    },
+    [animalId],
+    [],
+  );
   const [open, setOpen] = useState(false);
   const [cat, setCat] = useState<ExpenseCategory | null>(null);
   const [amount, setAmount] = useState("");
@@ -29,7 +39,8 @@ export function ExpensesSection({ animalId }: { animalId: string }) {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const total = rows.reduce((s, e) => s + Number(e.amount), 0);
+  const pendientes = salud.filter((x) => x.costo == null).length;
+  const total = rows.reduce((s, e) => s + Number(e.amount), 0) + salud.reduce((s, x) => s + (x.costo ?? 0), 0);
 
   async function save() {
     const value = Number(amount.replace(",", "."));
@@ -55,7 +66,32 @@ export function ExpensesSection({ animalId }: { animalId: string }) {
       <p className="text-sm text-tenue">
         Total: <strong className="text-2xl tabular-nums">{money.format(total)}</strong>
       </p>
-      {rows.length === 0 ? (
+      {pendientes > 0 && (
+        <p className="text-sm text-tenue">
+          {pendientes === 1 ? "1 aplicación de salud está" : `${pendientes} aplicaciones de salud están`} pendiente de precio y no
+          suma{pendientes === 1 ? "" : "n"} al total.
+        </p>
+      )}
+      {salud.filter((x) => x.costo != null).length > 0 && (
+        <ul className="divide-y divide-linea">
+          {salud
+            .filter((x) => x.costo != null)
+            .sort((a, b) => b.h.event_date.localeCompare(a.h.event_date))
+            .map(({ h, costo }) => (
+              <li key={h.id} className="flex items-center justify-between gap-2 py-2">
+                <div className="min-w-0">
+                  <p className="text-base font-semibold">Salud</p>
+                  <p className="truncate text-sm text-tenue">{h.product_name}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-base font-semibold tabular-nums">{money.format(costo!)}</p>
+                  <p className="text-sm text-tenue">{formatDateEC(h.event_date)}</p>
+                </div>
+              </li>
+            ))}
+        </ul>
+      )}
+      {rows.length === 0 && salud.length === 0 ? (
         <Empty>Sin gastos registrados.</Empty>
       ) : (
         <ul className="divide-y divide-linea">

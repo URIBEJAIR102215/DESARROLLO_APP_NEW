@@ -104,7 +104,9 @@ test.describe("sin internet", () => {
     await page.goto("/salud");
     await page.getByRole("button", { name: /Luna$/ }).click();
     await page.getByRole("radio", { name: /Vacunación/ }).click();
-    await page.getByRole("button", { name: "Carbunco" }).click();
+    await expect(page.getByRole("heading", { name: "Vacunación" })).toBeVisible();
+    await expect(page.getByLabel("Costo")).toHaveCount(0);
+    await page.fill("#producto", "Carbunco sintomático (Pierna negra)");
     await page.fill("#faplic", "2026-06-13");
     await page.fill('input[aria-label="Fecha del próximo control"]', hoyLocal());
     await page.getByRole("button", { name: "Guardar", exact: true }).click();
@@ -115,9 +117,15 @@ test.describe("sin internet", () => {
     await page.getByRole("radio", { name: /En grupo/ }).click();
     await page.getByRole("button", { name: /Luna$/ }).click();
     await page.getByRole("button", { name: /Canela$/ }).click();
-    await page.getByRole("radio", { name: /Desparasitación y vitaminas/ }).click();
+    await page.getByRole("radio", { name: /Desparasitación y Vitamina/ }).click();
     await page.getByRole("radio", { name: "Solo desparasitante" }).click();
     await page.fill("#producto", "Ivermectina 1%");
+    await page.fill("#producto-ml", "10");
+    await page.getByText("Adicional: ml del frasco y precio").click();
+    await page.fill("#producto-frasco", "500");
+    await expect(page.getByText("Pendiente de precio")).toBeVisible();
+    await page.fill("#producto-precio", "40");
+    await expect(page.getByText(/Costo por animal:\s*\$\s?0,80/)).toBeVisible();
     await page.getByRole("button", { name: "30 días" }).click();
     await page.getByRole("button", { name: /Guardar en/ }).click();
     await expect(page.getByText("Guardado")).toBeVisible();
@@ -135,10 +143,18 @@ test.describe("sin internet", () => {
   test("Mejora: preñez con parto automático, vaca por parir primero y leche diaria con Excel por mes", async ({ page }) => {
     await registrar(page, { modo: "inventario", nombre: "Luna", categoria: "Vaca", foto: "luna" });
 
+    // Sin toros: lo dice y ofrece registrarlo
+    await page.goto("/salud");
+    await page.getByRole("radio", { name: /Preñez/ }).click();
+    await expect(page.getByText("No hay toros activos de 14 meses o más")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Registrar Animal" })).toHaveAttribute("href", "/ganado/nuevo");
+    await registrar(page, { modo: "inventario", nombre: "Tornado", categoria: "Toro", foto: "toro" });
+
     // Preñez: monta hace 275 días → parto en 8 días → máxima prioridad
     await page.goto("/salud");
     await page.getByRole("radio", { name: /Preñez/ }).click();
     await page.getByRole("button", { name: /Luna$/ }).click();
+    await expect(page.getByRole("button", { name: /Tornado$/ })).toHaveCount(0); // un toro no es hembra
     await page.fill("#toro", "Tornado");
     await page.fill("#fmonta", fechaLocal(-275));
     await expect(page.getByText("Faltan 8 días")).toBeVisible();
