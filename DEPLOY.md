@@ -25,8 +25,12 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
    o `East US`) → guarda la contraseña de la base en un lugar seguro.
 2. **Crear tablas, seguridad y bucket:** SQL Editor → New query → pega TODO `supabase/schema.sql` → Run.
    Debe terminar sin errores. Se puede correr más de una vez sin dañar nada.
-   - Comprueba en *Table Editor* que existen `animals`, `weight_records`, `health_records`, `expenses` y
-     `reproductive_events`, y en *Storage* el bucket privado `fotos`.
+   - Comprueba en *Table Editor* que existen `animals`, `registros_leche`, `perfiles` y `solicitudes_baja` (son 17
+     tablas en total), y en *Storage* el bucket privado `fotos`.
+   - **Si ya tenías datos en la nube**, baja antes un respaldo de la base. El archivo los conserva y deja a cada cuenta
+     que ya tenía registros como dueña de su propia hacienda.
+   - **Comprobar los permisos (opcional):** en otra consulta pega `supabase/pruebas_roles.sql` → Run. Debe decir "Todas
+     las pruebas de roles pasaron". Usa cuentas falsas y no guarda nada.
 3. **Inicio de sesión con código (no con link):**
    - Authentication → Sign In / Providers → **Email** activado.
    - Authentication → Email Templates → plantilla **Magic link or OTP** y también **Confirm sign up**: cambia el
@@ -51,6 +55,20 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
    La *Secret key* (`sb_secret_...`) y la *service_role* **nunca** van en la app ni en Vercel: se saltan la seguridad.
    Si tu proyecto es viejo y solo ves la *anon key*, sirve igual en `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    (Supabase la retira en 2027, conviene pasarse a la publishable).
+
+6. **Crear la cuenta del dueño** (una sola vez, no hace falta si ya tenía datos en la nube). La app no permite hacerse
+   dueño, se hace aquí:
+   1. El dueño entra una vez en la app con su correo y su código. Todavía no podrá subir nada.
+   2. En SQL Editor, con su correo y el nombre de la finca:
+
+      ```sql
+      select private.crear_hacienda('correo-del-dueno@ejemplo.com', 'Hacienda La Esperanza');
+      ```
+
+   3. En la app, *Reintentar lo que falló*.
+
+   Los empleados entrarán con un código de un solo uso que crea el dueño. La base ya lo permite, pero **la pantalla para
+   invitar llega en la Fase 2** de `docs/PLAN_ROLES_Y_MEJORAS.md`.
 
 **Prueba local con la nube:** copia `.env.example` a `.env.local`, pega las dos llaves y corre
 `npm run build && npm start`. En **Respaldo** entra con tu correo (uno del equipo del proyecto), escribe el código
@@ -77,7 +95,7 @@ con su runtime oficial. No la probamos en este proyecto: Vercel es la opción re
 
 En el celular, con datos móviles:
 
-1. Abre el link. Debe salir *Mi Ganado* con las 4 pestañas.
+1. Abre el link. Debe salir *Mi Ganado* con las 5 pestañas.
 2. Navega por Inicio, Ganado, Salud, Peso IA y Respaldo (así quedan guardadas).
 3. Pon **modo avión** y recarga: la app abre igual y deja registrar un animal con foto.
 4. Quita el modo avión: el indicador "N por subir" baja a 0 en menos de un minuto (con sesión iniciada).
@@ -104,7 +122,7 @@ Queda con ícono propio y abre a pantalla completa, sin barra del navegador.
 | Respaldo dice "La nube todavía no está conectada" | Faltan las variables en Vercel | Agrégalas y haz *Redeploy* |
 | No llega el código al correo | Límite de 2/hora o correo fuera del equipo | Configura SMTP propio (paso 1.4) |
 | Llega un link en vez de código | Plantilla sin `{{ .Token }}` | Edita las 2 plantillas (paso 1.3) |
-| Respaldo muestra un error de permisos o de "row-level security" | `schema.sql` no se corrió completo | Córrelo otra vez y toca *Reintentar lo que falló* |
+| Respaldo muestra un error de permisos o de "row-level security" | `schema.sql` no se corrió completo, o la cuenta no tiene hacienda | Córrelo otra vez, revisa el paso 1.6 y toca *Reintentar lo que falló* |
 | Se ve una versión vieja | Caché del service worker | Cierra y abre la app; en PC, Ctrl+Shift+R |
 | La cámara no abre | Sitio sin `https` o permiso negado | Usa el link de Vercel; revisa permisos del navegador |
 | Una versión nueva salió mal | | Vercel → Deployments → la anterior → **Promote to Production** |
