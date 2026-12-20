@@ -17,10 +17,16 @@ async function abrirSinInternet(page: Page, context: BrowserContext) {
   await context.setOffline(true);
 }
 
-function hoyLocal() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+// La fecha sale en la misma zona que el navegador (playwright.config.ts), no en la
+// del computador que corre la prueba: en GitHub (UTC) por la noche ya es "mañana".
+const ZONA = "America/Guayaquil";
+
+/** Fecha AAAA-MM-DD en Ecuador, corrida `dias` días (negativo = antes). */
+function fechaLocal(dias = 0) {
+  const [a, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: ZONA }).format(new Date()).split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);
 }
+const hoyLocal = () => fechaLocal(0);
 
 async function registrar(
   page: Page,
@@ -124,14 +130,11 @@ test.describe("sin internet", () => {
     await registrar(page, { modo: "inventario", nombre: "Luna", categoria: "Vaca", foto: "luna" });
 
     // Preñez: monta hace 275 días → parto en 8 días → máxima prioridad
-    const monta = new Date();
-    monta.setDate(monta.getDate() - 275);
-    const f = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     await page.goto("/salud");
     await page.getByRole("radio", { name: /Preñez/ }).click();
     await page.getByRole("button", { name: /Luna$/ }).click();
     await page.fill("#toro", "Tornado");
-    await page.fill("#fmonta", f(monta));
+    await page.fill("#fmonta", fechaLocal(-275));
     await expect(page.getByText("Faltan 8 días")).toBeVisible();
     await page.getByRole("button", { name: "Guardar", exact: true }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText("Preñez registrada en Luna");
@@ -148,9 +151,7 @@ test.describe("sin internet", () => {
     await page.getByRole("button", { name: "Guardar leche" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText(/Guardado\. .*15 litros × .*0,45 = .*6,75/);
 
-    const ayer = new Date();
-    ayer.setDate(ayer.getDate() - 1);
-    await page.fill("#fleche", f(ayer));
+    await page.fill("#fleche", fechaLocal(-1));
     await expect(page.locator("#precio")).toHaveValue("0,45");
     await page.fill("#litros", "10");
     await page.getByRole("button", { name: "Guardar leche" }).click();
