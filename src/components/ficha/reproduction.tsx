@@ -74,20 +74,24 @@ export function ReproductionSection({ animalId }: { animalId: string }) {
       {rows.length === 0 ? (
         <Empty>Sin eventos reproductivos.</Empty>
       ) : (
-        <ul className="divide-y-2 divide-pasto-900/10">
+        <ul className="divide-y divide-linea">
           {rows.map((r) => (
             <li key={r.id} className="flex items-start justify-between gap-2 py-2">
               <div className="min-w-0">
-                <p className="text-lg font-bold">{REPRO_LABEL[r.event_type]}</p>
-                {r.bull_name_or_id && <p className="text-base">Toro: {r.bull_name_or_id}</p>}
-                {r.estimated_birth_date && <p className="text-base">Parto estimado: {formatDateEC(r.estimated_birth_date)}</p>}
+                <p className="text-base font-semibold">{REPRO_LABEL[r.event_type]}</p>
+                {r.bull_name_or_id && (
+                  <p className="text-sm text-tenue">
+                    {r.metodo_servicio === "inseminacion" ? "Pajilla (IA)" : "Toro"}: {r.bull_name_or_id}
+                  </p>
+                )}
+                {r.estimated_birth_date && <p className="text-sm text-tenue">Parto estimado: {formatDateEC(r.estimated_birth_date)}</p>}
                 {r.calf_id && calves.get(r.calf_id) && (
                   <Link href={`/ganado/ficha?id=${r.calf_id}`} className="text-base font-bold text-pasto-700 underline">
                     Cría: {calves.get(r.calf_id)}
                   </Link>
                 )}
               </div>
-              <p className="shrink-0 text-base">{formatDateEC(r.event_date)}</p>
+              <p className="shrink-0 text-sm tabular-nums text-tenue">{formatDateEC(r.event_date)}</p>
             </li>
           ))}
         </ul>
@@ -124,13 +128,13 @@ export function ReproductionSection({ animalId }: { animalId: string }) {
         )}
         {type === "parto" && (
           <p className="rounded-xl bg-sol-100 p-3 text-base">
-            Para registrar la cría con foto, usa <strong>Ganado, Nuevo nacimiento</strong> y elige esta madre.
+            Para registrar la cría con foto, usa <strong>Registrar cría</strong>, arriba en Familia.
           </p>
         )}
         <Field label="Notas (opcional)" htmlFor="nrepro">
           <input id="nrepro" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
         </Field>
-        {error && <p className="text-lg font-bold text-alerta-700">{error}</p>}
+        {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
         <Button onClick={save}>Guardar evento</Button>
       </Sheet>
     </Section>

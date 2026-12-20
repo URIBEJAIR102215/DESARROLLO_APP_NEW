@@ -75,8 +75,8 @@ export function MarkPoints({
   return (
     <div className="flex flex-col gap-2">
       <div
-        className="rounded-2xl border-2 p-3 text-lg"
-        style={{ borderColor: done ? "#1f4d2b" : specs[current].color }}
+        className="rounded-2xl border-l-6 bg-white p-3 text-base shadow-tarjeta"
+        style={{ borderColor: done ? "#1c4a33" : specs[current].color }}
         aria-live="polite"
       >
         {done ? (
@@ -86,11 +86,11 @@ export function MarkPoints({
             <p className="font-bold">
               {specs[current].label}: toca el {points.length % 2 === 0 ? "primer" : "segundo"} extremo
             </p>
-            <p className="text-base">{specs[current].hint}</p>
+            <p className="text-sm text-tenue">{specs[current].hint}</p>
           </>
         )}
       </div>
-      <div className="relative overflow-hidden rounded-2xl border-2 border-pasto-900 bg-tinta">
+      <div className="relative overflow-hidden rounded-2xl border-2 border-white bg-tinta shadow-tarjeta">
         {/* eslint-disable-next-line @next/next/no-img-element -- blob local */}
         <img src={url} alt="Foto para marcar" className="block w-full select-none" draggable={false} onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
         {size && (
@@ -119,7 +119,7 @@ export function MarkPoints({
           </svg>
         )}
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-base">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {specs.map((s) => (
           <span key={s.key} className="flex items-center gap-1.5">
             <span className="size-4 rounded-full" style={{ background: s.color }} aria-hidden />
@@ -131,7 +131,7 @@ export function MarkPoints({
         type="button"
         disabled={points.length === 0}
         onClick={() => setPoints((ps) => ps.slice(0, -1))}
-        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white text-lg font-bold disabled:opacity-40 active:scale-[0.98]"
+        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white text-base font-semibold shadow-tarjeta disabled:opacity-40 active:scale-[0.98]"
       >
         <Undo2 aria-hidden className="size-6" /> Deshacer último punto
       </button>

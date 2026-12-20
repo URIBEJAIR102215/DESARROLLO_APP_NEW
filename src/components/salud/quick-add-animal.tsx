@@ -23,6 +23,7 @@ export function QuickAddAnimal({
 }) {
   const [name, setName] = useState(initialName);
   const [category, setCategory] = useState<AnimalCategory | null>(null);
+  const [sex, setSex] = useState<"hembra" | "macho" | null>(null);
   const [photo, setPhoto] = useState<ProcessedPhoto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -31,18 +32,20 @@ export function QuickAddAnimal({
     if (!photo) return setError("Falta la foto.");
     if (!name.trim()) return setError("Falta el nombre.");
     if (!category) return setError("Elige vaca, toro o ternero.");
+    if (category === "ternero" && !sex) return setError("Elige si es hembra o macho.");
     setSaving(true);
     try {
       const a = await registerAnimal({
         mode: "inventario",
         name,
         category,
-        sex: category === "vaca" ? "hembra" : category === "toro" ? "macho" : null,
+        sex: category === "vaca" ? "hembra" : category === "toro" ? "macho" : sex,
         photo,
       });
       onCreated(a.id);
       setPhoto(null);
       setCategory(null);
+      setSex(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo guardar.");
     } finally {
@@ -66,8 +69,20 @@ export function QuickAddAnimal({
           { value: "ternero", label: "Ternero" },
         ]}
       />
-      <p className="text-base text-tinta/75">Los demás datos (fecha, madre) se completan luego en su ficha.</p>
-      {error && <p className="text-lg font-bold text-alerta-700">{error}</p>}
+      {category === "ternero" && (
+        <Choice<"hembra" | "macho">
+          name="Sexo"
+          value={sex}
+          onChange={setSex}
+          columns={2}
+          options={[
+            { value: "hembra", label: "Hembra" },
+            { value: "macho", label: "Macho" },
+          ]}
+        />
+      )}
+      <p className="text-base text-tenue">Los demás datos (edad, madre) se completan luego en su ficha.</p>
+      {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
       <Button onClick={save} disabled={saving}>
         {saving ? "Guardando…" : "Guardar y elegir"}
       </Button>

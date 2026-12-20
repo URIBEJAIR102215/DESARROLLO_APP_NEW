@@ -9,7 +9,7 @@ Funciona sin internet y sube los datos a Supabase cuando vuelve la señal.
 - [x] **Fase 1:** base del proyecto, PWA, `schema.sql`, base local (Dexie) con cola de sync, utilidades de fotos/EXIF/kg-lb
 - [x] **Fase 2:** navegación de 4 pestañas, ganado (nacimiento + inventario), ficha, bajas, Inicio con semáforo, calendario y búsqueda por foto
 - [x] **Fase 3:** Salud y cuidados (individual o en grupo), próximo control con botones rápidos, retiro, gasto automático y alerta en 1 toque
-- [x] **Fase 4:** Peso IA (2 fotos + vara, o cinta), margen de error, gráfica estimado vs báscula, Excel por hojas y panel de sync
+- [x] **Fase 4:** Peso IA (2 fotos + vara, o cinta), margen de error, gráfica de pesos, Excel por hojas y panel de sync
 - [x] **Fase 5:** prueba offline completa con Playwright (`npm run e2e`), CI en GitHub Actions y guía de publicación [`DEPLOY.md`](DEPLOY.md)
 
 ## Arquitectura de carpetas
@@ -24,6 +24,7 @@ src/app/                     Rutas (App Router)
   ~offline/                  Pantalla de respaldo sin conexión
 src/components/              Interfaz: app-shell, barra inferior, ficha/, home/, ui/ (botones, campos, hojas)
 src/lib/db/                  Dexie (IndexedDB), tipos y repositorio con cola de sync
+src/lib/auth/                Cuenta y rol del teléfono, entrar y cerrar sesión
 src/lib/sync/                Motor de sincronización y cliente de Supabase
 src/lib/images/              Compresión diferenciada y lectura EXIF
 src/lib/units/               Conversión kg ⇄ lb (la BD solo guarda kg)
@@ -43,11 +44,11 @@ tests/                       Pruebas con Vitest
 
 1. `npm run build && npm start` y abre `http://localhost:3000` (el modo sin internet solo funciona así, no con `npm run dev`).
 2. Recarga una vez para que el teléfono/navegador guarde las pantallas. Luego corta el internet (DevTools > Network > Offline).
-3. **Ganado > Inventario inicial:** registra una vaca con foto. Fíjate que el conteo de Inicio sube.
-4. **Ganado > Nuevo nacimiento:** registra un ternero y elige a la vaca como madre. En la ficha de la vaca aparece la cría.
+3. **Ganado > Registrar Animal:** registra una vaca con foto, "Ya lo tenía" y su edad aproximada. Fíjate que el conteo de Inicio sube.
+4. Otra vez **Registrar Animal**, "Nació aquí": un ternero, su sexo y la vaca como madre. En la ficha de la vaca aparece la cría.
 5. En la ficha: anota un peso de báscula (se ve en kg y lb), un gasto y un evento reproductivo.
 6. Registra una **Venta** de un animal: el conteo de Inicio baja. "Fue un error" lo devuelve a activo.
-7. **Inicio > Buscar con una foto:** usa otra foto del mismo animal; debería salir primero.
+7. **Inicio > Filtros:** urgencia y tres órdenes (nombre, más joven y mayor primero). **Buscar con una foto:** usa otra foto del mismo animal; debería salir primero.
 8. El indicador de arriba muestra cuántos registros faltan por subir. Para respaldar en la nube: tócalo, entra con tu correo
    (código de 6 números) y se sube todo. En Supabase, en *Authentication > Email Templates > Magic Link*, agrega `{{ .Token }}`
    a la plantilla para que el correo traiga el código.
@@ -55,8 +56,8 @@ tests/                       Pruebas con Vitest
 ## Cómo probar la Fase 3
 
 1. Con al menos 2 vacas registradas, ve a **Salud > En grupo**, elige las dos (o "Elegir los N").
-2. **Desparasitación**, producto, botón **30 días**. En "Más datos" pon retiro de leche y costo por animal. Guarda.
-3. En **Inicio** el semáforo las muestra en verde. En la ficha de cada vaca aparece el retiro activo y el gasto de salud.
+2. **Desparasitar / Vitamina** > "Solo desparasitante", producto y sus ml aplicados, botón **30 días**. Guarda.
+3. En **Inicio** el semáforo las muestra en verde.
 4. Registra una vacuna con fecha pasada y próximo control = hoy: aparece en **rojo**. Tócala: Salud abre con ese animal y
    "Vacunación" ya elegidos. Guarda el nuevo control y la alerta roja pasa a verde.
 5. En Salud, busca un nombre que no existe: el botón **Registrar "nombre"** lo crea sin salir del formulario.
@@ -65,20 +66,39 @@ tests/                       Pruebas con Vitest
 
 1. Corre `npm install` (llegaron `recharts` y `xlsx`), luego `npm run build && npm start`.
 2. Abre la app una vez con internet y después apaga el wifi (o modo avión).
-3. **Peso con cinta:** Peso IA → elige un animal → "Medí con cinta" → perímetro 180 y largo 150 →
-   "Calcular peso". Sale ≈ 448 kg / 988 lb con ± 8 %. Guarda.
-4. **Peso con fotos:** "Pesar otra vez" → "Con 2 fotos" → largo de la vara (100 cm) → foto de lado y de atrás
-   (cámara con silueta, cámara del teléfono o galería). Marca con 2 toques cada línea: vara, largo, alto del
-   pecho (lado) y vara, ancho del pecho (atrás). Sale el peso en kg/lb con su margen y el rango.
-5. En la ficha del animal toca **+ Báscula** y anota un peso real. La gráfica muestra báscula (azul, línea
-   continua) contra estimado (naranja, punteado, con su margen). Con pares báscula/estimado de la misma semana,
-   Peso IA te avisa cuánto se desvían tus estimaciones.
+3. **Peso con cinta:** Peso IA → "Medí con cinta" → perímetro 180 y largo 150 → **Calcular Peso Animal**. Sale ≈ 989 lb y
+   448 kg con ± 8 %, y la edad aproximada. No se guarda nada.
+4. **Peso con fotos:** "Calcular otro" → lee la guía → largo de la vara (100 cm) → foto de lado y de atrás (cámara con
+   silueta, cámara del teléfono o galería). Marca con 2 toques cada línea: vara, largo, alto del pecho (lado) y vara,
+   ancho del pecho (atrás).
+5. En la ficha del animal toca **+ Báscula** y anota el peso real. Con 2 pesos aparece la gráfica.
 6. **Excel:** en Ganado, "Descargar Excel" (toda la finca) o en la ficha "Descargar Excel de este animal". Trae
    6 hojas: Inventario, Pesos (kg y lb), Nacimientos, Gastos, Sanidad y Reproducción. Funciona sin internet.
 7. **Respaldo** (toca el indicador "N por subir"): lista qué falta subir, de qué animal es y, si algo falló, el
    motivo y el botón "Reintentar lo que falló".
 
 > El peso por fotos es una **estimación** (fórmula de Schaeffer). Para vender por peso, usa báscula.
+
+## Cómo probar Salud con costos (Fase 5 de `docs/PLAN_ROLES_Y_MEJORAS.md`)
+
+1. Registra 2 vacas y un toro. **Salud > Desparasitar / Vitamina**, "Juntas", las 2 vacas en grupo.
+2. Desparasitante "Ivermectina 1%" con **10** ml. En **Adicional**: 500 ml totales y precio 40. Dice "Costo por animal:
+   $0,80". La vitamina sin precio dice "Pendiente de precio". Guarda.
+3. En la ficha de una vaca, Salud muestra "Costo: $0,80" y Gastos lo suma. Vuelve a Salud: **Repetir último producto**
+   llena todo de nuevo; al escribir "iver" se sugiere el producto y su última dosis.
+4. **Vacunación:** al escribir aparecen las vacunas de `src/lib/salud/vacunas.ts`. No hay campo de costo.
+5. **Preñez:** solo salen hembras de 15 meses o más. En "Monta natural" el toro se elige de la lista; sin toros aparece
+   **Registrar Animal**. En "Inseminación artificial (IA)" se escribe la pajilla.
+6. Como **Empleado** (selector de prueba): hay ml del frasco, pero no precio ni costo.
+
+## Cómo probar los roles (Fases 2 y 3 de `docs/PLAN_ROLES_Y_MEJORAS.md`)
+
+1. Sin `.env.local`, corre `npm run dev`, toca el indicador de arriba y en **Probar como** elige **Empleado**.
+2. En **Leche** solo quedan día, litros, foto y notas, y en una ficha no aparecen los gastos.
+3. En la ficha, toca **Solicitar baja**: queda en "Pendiente de subir" y el animal sigue activo.
+4. Vuelve a **Dueño**: en **Inicio** está la solicitud para aprobarla o rechazarla, y el dinero sigue en Leche.
+5. Con Supabase conectado (`DEPLOY.md`), la app abre en la pantalla de acceso y el dueño invita en **Respaldo > Empleados**.
+   El selector no existe en la app publicada.
 
 ## Comandos
 

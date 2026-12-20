@@ -54,21 +54,21 @@ export function FarmCalendar({ events }: { events: CalendarEvent[] }) {
   const list = byDay.get(selected) ?? [];
 
   return (
-    <section aria-labelledby="calendario" className="flex flex-col gap-3 rounded-2xl border-2 border-pasto-900/20 bg-white p-3">
+    <section aria-labelledby="calendario" className="flex flex-col gap-3 tarjeta px-3 py-4">
       <div className="flex items-center justify-between">
-        <button type="button" onClick={() => move(-1)} aria-label="Mes anterior" className="grid size-12 place-items-center rounded-full bg-cal active:scale-[0.95]">
-          <ChevronLeft aria-hidden className="size-7" strokeWidth={2.5} />
+        <button type="button" onClick={() => move(-1)} aria-label="Mes anterior" className="grid size-12 place-items-center rounded-full text-pasto-700 active:bg-cal">
+          <ChevronLeft aria-hidden className="size-6" strokeWidth={2.25} />
         </button>
-        <h2 id="calendario" className="text-xl font-bold first-letter:uppercase">
+        <h2 id="calendario" className="text-lg font-bold first-letter:uppercase">
           {monthName.format(cursor)}
         </h2>
-        <button type="button" onClick={() => move(1)} aria-label="Mes siguiente" className="grid size-12 place-items-center rounded-full bg-cal active:scale-[0.95]">
-          <ChevronRight aria-hidden className="size-7" strokeWidth={2.5} />
+        <button type="button" onClick={() => move(1)} aria-label="Mes siguiente" className="grid size-12 place-items-center rounded-full text-pasto-700 active:bg-cal">
+          <ChevronRight aria-hidden className="size-6" strokeWidth={2.25} />
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center" role="grid">
+      <div className="grid grid-cols-7 text-center" role="grid">
         {WEEK.map((w, i) => (
-          <div key={i} className="text-base font-bold text-tinta/70" aria-hidden>
+          <div key={i} className="text-sm font-medium text-tenue" aria-hidden>
             {w}
           </div>
         ))}
@@ -84,37 +84,37 @@ export function FarmCalendar({ events }: { events: CalendarEvent[] }) {
               onClick={() => setSelected(d)}
               aria-label={`${formatDateEC(d)}${evs.length ? `, ${evs.length} eventos` : ""}`}
               aria-pressed={isSel}
-              className={`flex aspect-square flex-col items-center justify-center rounded-lg text-lg tabular-nums ${
-                isSel ? "bg-pasto-700 font-bold text-white" : d === today ? "border-2 border-pasto-700 font-bold" : ""
+              className={`flex aspect-square flex-col items-center justify-center rounded-xl text-base tabular-nums ${
+                isSel ? "bg-pasto-700 font-bold text-white" : d === today ? "bg-pasto-100 font-bold text-pasto-900" : ""
               }`}
             >
               {Number(d.slice(8))}
               <span className="flex h-2 gap-0.5">
                 {kinds.map((k) => (
-                  <span key={k} className={`size-2 rounded-full ${KIND_DOT[k]}`} />
+                  <span key={k} className={`size-2 rounded-full ${KIND_DOT[k]} ${isSel ? "ring-1 ring-white" : ""}`} />
                 ))}
               </span>
             </button>
           );
         })}
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-base">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-tenue">
         {(Object.keys(KIND_DOT) as CalendarEvent["kind"][]).map((k) => (
           <span key={k} className="flex items-center gap-1.5">
-            <span className={`size-3 rounded-full ${KIND_DOT[k]}`} aria-hidden />
+            <span className={`size-2.5 rounded-full ${KIND_DOT[k]}`} aria-hidden />
             {KIND_LABEL[k]}
           </span>
         ))}
       </div>
-      <div>
-        <p className="text-lg font-bold">{formatDateEC(selected)}</p>
+      <div className="border-t border-linea pt-3">
+        <p className="text-base font-semibold tabular-nums">{formatDateEC(selected)}</p>
         {list.length === 0 ? (
-          <p className="text-base text-tinta/75">Nada este día.</p>
+          <p className="text-sm text-tenue">Nada este día.</p>
         ) : (
           <ul className="flex flex-col gap-1">
             {list.map((e, i) => (
               <li key={i}>
-                <Link href={`/ganado/ficha?id=${e.animal_id}`} className="flex min-h-12 items-center gap-2 text-lg underline-offset-4 hover:underline">
+                <Link href={`/ganado/ficha?id=${e.animal_id}`} className="flex min-h-12 items-center gap-2 text-base underline-offset-4 hover:underline">
                   <span className={`size-3 shrink-0 rounded-full ${KIND_DOT[e.kind]}`} aria-hidden />
                   {e.text}
                 </Link>

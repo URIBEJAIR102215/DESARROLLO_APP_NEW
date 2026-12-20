@@ -3,8 +3,7 @@
  * con una fila por día y al final los totales del mes.
  */
 import { formatDateEC, parseLocalISODate } from "@/lib/dates/dates";
-import { milkTotal } from "@/lib/db/milk";
-import type { MilkRecord } from "@/lib/db/types";
+import { milkTotal, type MilkDay } from "@/lib/db/milk";
 import type { Sheet } from "./excel";
 
 const MONTHS = [
@@ -29,7 +28,7 @@ export interface MonthSummary {
   withoutPrice: number;
 }
 
-export function summarizeMonth(rows: MilkRecord[]): MonthSummary {
+export function summarizeMonth(rows: MilkDay[]): MonthSummary {
   let liters = 0;
   let money = 0;
   let withoutPrice = 0;
@@ -42,8 +41,8 @@ export function summarizeMonth(rows: MilkRecord[]): MonthSummary {
   return { liters: cents(liters), money: cents(money), days: rows.length, withoutPrice };
 }
 
-export function buildMilkSheets(records: MilkRecord[]): Sheet[] {
-  const byMonth = new Map<string, MilkRecord[]>();
+export function buildMilkSheets(records: MilkDay[]): Sheet[] {
+  const byMonth = new Map<string, MilkDay[]>();
   for (const r of [...records].sort((a, b) => a.record_date.localeCompare(b.record_date))) {
     const ym = r.record_date.slice(0, 7);
     byMonth.set(ym, [...(byMonth.get(ym) ?? []), r]);

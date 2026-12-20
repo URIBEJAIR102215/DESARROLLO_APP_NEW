@@ -3,8 +3,9 @@
 > **Cómo usar este archivo:** Claude Code lo lee solo. Si usas otra IA, pégalo como primer mensaje y pídele:
 > "Lee esto completo, dime en 5 líneas lo que entendiste, pregúntame en qué FASE estamos y trabaja SOLO esa fase."
 
-> **ESTADO ACTUAL (14-dic-2026):** Las 5 fases están hechas, cada una en su PR (#1 a #5, encadenados: se fusionan en orden).
-> Lo que sigue son mejoras; cada una con su rama `mejora-<nombre>` y su PR.
+> **ESTADO ACTUAL (20-dic-2026):** Las 5 fases están hechas (PR #1 a #5). Encima, la rama `feat/roles-y-mejoras` trae
+> roles dueño/empleado, Peso IA como calculadora, registro único de animales y Salud con costo por ml
+> (`docs/PLAN_ROLES_Y_MEJORAS.md`, completado). Falta probarla contra un Supabase real (`DEPLOY.md`, sección 2).
 
 @AGENTS.md
 
@@ -40,12 +41,13 @@ src/app/                 Rutas. Cada pestaña es una carpeta:
   page.tsx               Inicio (conteo, buscador, semáforo, calendario)
   ganado/                Inventario, registro y ficha (?id=)
   salud/                 Salud y cuidados (Fase 3)
-  peso/                  Peso IA (Fase 4)
+  peso/                  Peso IA (calculadora, no guarda)
   leche/                 Leche diaria + Excel por mes (mejora-salud-leche)
   cuenta/                Inicio de sesión para respaldar en la nube
 src/components/          Piezas de interfaz compartidas (ui/, sync, barra inferior)
 src/lib/db/              Dexie, tipos, repositorio (saveRecord, attachPhoto, ...)
-src/lib/sync/            Motor de sincronización y Supabase
+src/lib/auth/            Cuenta y rol guardados en el teléfono, entrar y cerrar sesión
+src/lib/sync/            Motor de sincronización (baja y sube) y Supabase
 src/lib/images/          Compresión, EXIF, firma visual para búsqueda por foto
 src/lib/alerts/          Semáforo de alertas y tiempos de retiro
 src/lib/units|dates/     kg/lb y fechas locales
@@ -63,13 +65,18 @@ en el teléfono** y abran sin internet.
 4. **Criterio veterinario:** la app **nunca** inventa intervalos de vacunas ni desparasitación. El próximo
    control lo pone el usuario (botones rápidos 30 días / 3 meses / 9 meses / 1 año o fecha manual).
    Excepción pedida por el dueño: el **parto** se calcula solo a 283 días de la monta (promedio, ±10 días).
-5. **Apartados de Salud:** "Desparasitación y vitaminas" (juntas, en 2 dosis con la vitamina días después,
-   o solo una), "Vacunación" y "Preñez" (toro + fecha de monta obligatorios). En la BD siguen las categorías
+5. **Apartados de Salud:** "Desparasitación y Vitamina" (juntas, en 2 dosis con la vitamina días después,
+   o solo una; con ml aplicados y costo = precio del frasco / ml del frasco × ml, solo para el dueño), "Vacunación"
+   (lista en `src/lib/salud/vacunas.ts`, sin costo) y "Preñez" (monta con toro elegible o inseminación con pajilla). En la BD siguen las categorías
    `desparasitacion` / `vitaminas` / `vacunacion` (`tratamiento` solo para datos viejos); la preñez va en
    `reproductive_events`. Ya no se piden días de retiro.
-6b. **Leche:** un registro por día (`milk_records`): litros, precio por litro (se precarga con el último),
+6a. **Roles:** `dueno` y `empleado`. El dinero va en tablas aparte (`TABLAS_FINANCIERAS`) que un empleado nunca guarda
+   ni descarga. Cada cuenta tiene su propia base Dexie. Detalle en `docs/PLAN_ROLES_Y_MEJORAS.md`.
+6b. **Leche:** un registro por día (`registros_leche`) y precio por litro en `precios_leche` (se precarga con el último),
    foto de evidencia. Excel aparte con una hoja por mes.
 6c. **Alertas:** una vaca a 15 días o menos de su parto estimado va primero, con máxima prioridad.
+6d. **Peso IA** es una calculadora: no pide animal ni guarda nada. La edad que muestra es un rango según el peso.
+6e. **Edad aproximada:** `nacimiento_aprox = true` marca una fecha calculada; se muestra con "Aprox." (`edadAnimal`).
 6. **Sin aretes:** nombre + foto obligatorios.
 7. **Todo se escribe primero en Dexie** con `saveRecord()` / `attachPhoto()`; nunca directo a Supabase.
 

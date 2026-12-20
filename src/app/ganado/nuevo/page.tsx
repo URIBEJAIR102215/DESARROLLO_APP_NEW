@@ -7,28 +7,37 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { AnimalPicker } from "@/components/animal-picker";
 import { AppShell } from "@/components/app-shell";
+import { NacimientoField, type Nacimiento } from "@/components/ficha/nacimiento-field";
 import { PhotoPicker } from "@/components/photo-picker";
 import { Button } from "@/components/ui/button";
 import { Choice, Field, inputClass } from "@/components/ui/field";
-import { isPossibleMother, registerAnimal } from "@/lib/db/animals";
+import { useRol } from "@/lib/auth/session";
+import { isPossibleMother, registerAnimal, STATUS_LABEL } from "@/lib/db/animals";
 import { getDB } from "@/lib/db/dexie";
-import type { AnimalCategory } from "@/lib/db/types";
+import { ANIMAL_STATUSES, type Animal, type AnimalCategory, type AnimalStatus } from "@/lib/db/types";
 import { defaultEventDate, todayISO } from "@/lib/dates/dates";
 import type { ProcessedPhoto } from "@/lib/images/compress";
 
 function NuevoAnimal() {
   const router = useRouter();
   const params = useSearchParams();
-  const mode = params.get("modo") === "nacimiento" ? "nacimiento" : "inventario";
-  const nacimiento = mode === "nacimiento";
+  const dueno = useRol() === "dueno";
+  // Desde la ficha de una vaca ("Registrar cría") ya se sabe que nació aquí
+  const deMadre = params.get("madre");
+  const [origen, setOrigen] = useState<Animal["origin"] | null>(deMadre ? "nacimiento" : null);
+  const nacimiento = origen === "nacimiento";
 
   const [photo, setPhoto] = useState<ProcessedPhoto | null>(null);
   const [name, setName] = useState("");
-  const [category, setCategory] = useState<AnimalCategory | null>(nacimiento ? "ternero" : null);
+  const [category, setCategory] = useState<AnimalCategory | null>(deMadre ? "ternero" : null);
   const [sex, setSex] = useState<"hembra" | "macho" | null>(null);
-  const [date, setDate] = useState<string>(nacimiento ? todayISO() : "");
+  const [nac, setNac] = useState<Nacimiento>({ fecha: deMadre ? todayISO() : "", aprox: false });
   const [dateTouched, setDateTouched] = useState(false);
-  const [motherId, setMotherId] = useState<string | null>(params.get("madre"));
+  const [motherId, setMotherId] = useState<string | null>(deMadre);
+  const [estado, setEstado] = useState<AnimalStatus>("activo");
+  const [fechaBaja, setFechaBaja] = useState(todayISO());
+  const [precio, setPrecio] = useState("");
+  const [fechaCompra, setFechaCompra] = useState(todayISO());
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -42,23 +51,46 @@ function NuevoAnimal() {
   function onPhoto(p: ProcessedPhoto | null) {
     setPhoto(p);
     // La fecha se llena con la de la foto (EXIF) solo si el usuario no la cambió a mano
-    if (p?.takenAt && nacimiento && !dateTouched) setDate(defaultEventDate(p.takenAt));
+    if (p?.takenAt && nacimiento && !dateTouched) setNac({ fecha: defaultEventDate(p.takenAt), aprox: false });
+  }
+
+  function elegirOrigen(o: Animal["origin"]) {
+    setOrigen(o);
+    if (o === "nacimiento") {
+      if (!category) setCategory("ternero");
+      // Un nacimiento lleva fecha exacta: la de la foto o la de hoy
+      if (!nac.fecha || nac.aprox) setNac({ fecha: defaultEventDate(photo?.takenAt), aprox: false });
+    } else if (nacimiento && !dateTouched) {
+      setNac({ fecha: "", aprox: false });
+    }
   }
 
   async function save() {
     setError(null);
     if (!photo) return setError("Falta la foto: es la forma de reconocer al animal.");
     if (!name.trim()) return setError("Falta el nombre.");
+    if (!origen) return setError("Elige si nació aquí, lo compraste o ya lo tenías.");
     if (!category) return setError("Elige si es vaca, toro o ternero.");
-    if (date && date > todayISO()) return setError("La fecha no puede ser futura.");
+    if (category === "ternero" && !sex) return setError("Elige si es hembra o macho.");
+    if (!nac.fecha) return setError("Falta la fecha de nacimiento. Si no la sabes, pon una edad aproximada.");
+    if (nac.fecha > todayISO()) return setError("La fecha no puede ser futura.");
+    const valor = Number(precio.replace(",", "."));
+    const conPrecio = dueno && origen === "compra" && precio.trim() !== "";
+    if (conPrecio && !(valor > 0)) return setError("Escribe el precio de compra en dólares o déjalo vacío.");
+    if (conPrecio && !fechaCompra) return setError("Falta la fecha de compra.");
+    if (dueno && estado !== "activo" && !fechaBaja) return setError("Falta la fecha de la baja.");
     setSaving(true);
     try {
       const a = await registerAnimal({
-        mode,
+        mode: origen,
         name,
         category,
         sex: category === "ternero" ? sex : category === "vaca" ? "hembra" : "macho",
-        birth_date: date || null,
+        birth_date: nac.fecha,
+        nacimiento_aprox: nac.aprox,
+        status: dueno ? estado : "activo",
+        status_date: fechaBaja,
+        compra: conPrecio ? { precio: Math.round(valor * 100) / 100, fecha: fechaCompra } : null,
         mother_id: motherId,
         notes,
         photo,
@@ -72,10 +104,10 @@ function NuevoAnimal() {
 
   return (
     <AppShell
-      title={nacimiento ? "Nuevo nacimiento" : "Inventario inicial"}
+      title="Registrar Animal"
       action={
-        <Link href="/ganado" aria-label="Volver" className="grid size-12 shrink-0 place-items-center rounded-full bg-white">
-          <ArrowLeft aria-hidden className="size-7" strokeWidth={2.5} />
+        <Link href="/ganado" aria-label="Volver" className="boton-redondo">
+          <ArrowLeft aria-hidden className="size-6" strokeWidth={2.25} />
         </Link>
       }
     >
@@ -83,6 +115,19 @@ function NuevoAnimal() {
 
       <Field label="Nombre" htmlFor="nombre">
         <input id="nombre" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} autoComplete="off" />
+      </Field>
+
+      <Field label="¿Cómo llegó?">
+        <Choice<Animal["origin"]>
+          name="Cómo llegó"
+          value={origen}
+          onChange={elegirOrigen}
+          options={[
+            { value: "nacimiento", label: "Nació aquí" },
+            { value: "compra", label: "Compra" },
+            { value: "inventario", label: "Ya lo tenía" },
+          ]}
+        />
       </Field>
 
       <Field label="Es">
@@ -113,30 +158,59 @@ function NuevoAnimal() {
         </Field>
       )}
 
-      <Field
-        label={nacimiento ? "Fecha de nacimiento" : "Fecha de nacimiento (si la sabes)"}
-        htmlFor="fecha"
-        hint={photo?.takenAt ? "Se tomó de la foto. Puedes cambiarla." : "Puedes poner una fecha pasada."}
-      >
-        <input
-          id="fecha"
-          type="date"
-          value={date}
-          max={todayISO()}
-          onChange={(e) => {
-            setDate(e.target.value);
-            setDateTouched(true);
-          }}
-          className={inputClass}
-        />
-      </Field>
+      {nacimiento ? (
+        <Field label="Fecha de nacimiento" htmlFor="fecha" hint={photo?.takenAt && !dateTouched ? "Se tomó de la foto. Puedes cambiarla." : undefined}>
+          <input
+            id="fecha"
+            type="date"
+            value={nac.fecha}
+            max={todayISO()}
+            onChange={(e) => {
+              setNac({ fecha: e.target.value, aprox: false });
+              setDateTouched(true);
+            }}
+            className={inputClass}
+          />
+        </Field>
+      ) : (
+        <NacimientoField id="fecha" value={nac} onChange={setNac} />
+      )}
+
+      {/* El precio es dinero: un empleado no lo ve */}
+      {dueno && origen === "compra" && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Precio (opcional)" htmlFor="precio-compra" hint="En USD. Va a Gastos.">
+            <input id="precio-compra" inputMode="decimal" value={precio} onChange={(e) => setPrecio(e.target.value)} className={inputClass} />
+          </Field>
+          <Field label="Fecha de compra" htmlFor="fecha-compra">
+            <input id="fecha-compra" type="date" max={todayISO()} value={fechaCompra} onChange={(e) => setFechaCompra(e.target.value)} className={inputClass} />
+          </Field>
+        </div>
+      )}
+
+      {dueno && (
+        <Field label="Estado">
+          <Choice<AnimalStatus>
+            name="Estado"
+            value={estado}
+            onChange={setEstado}
+            columns={4}
+            options={ANIMAL_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
+          />
+        </Field>
+      )}
+      {dueno && estado !== "activo" && (
+        <Field label="Fecha de la baja" htmlFor="fbaja">
+          <input id="fbaja" type="date" max={todayISO()} value={fechaBaja} onChange={(e) => setFechaBaja(e.target.value)} className={inputClass} />
+        </Field>
+      )}
 
       <Field label={nacimiento ? "Madre" : "Madre (opcional)"}>
         <AnimalPicker
           animals={mothers}
           value={motherId}
           onChange={setMotherId}
-          emptyText="Aún no hay vacas registradas. Regístralas primero en Inventario inicial."
+          emptyText="Aún no hay vacas registradas."
         />
       </Field>
 
@@ -145,7 +219,7 @@ function NuevoAnimal() {
       </Field>
 
       {error && (
-        <p role="alert" className="rounded-2xl bg-alerta-100 p-3 text-lg font-bold text-alerta-900">
+        <p role="alert" className="rounded-xl bg-alerta-100 px-4 py-3 text-base font-semibold text-alerta-900">
           {error}
         </p>
       )}

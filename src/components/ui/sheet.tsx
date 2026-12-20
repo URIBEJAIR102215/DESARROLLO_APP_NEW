@@ -27,17 +27,17 @@ export function Sheet({
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-3xl bg-cal p-0 backdrop:bg-black/50 sm:mx-auto sm:max-w-lg"
+      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-3xl bg-cal p-0 backdrop:bg-black/50 sm:mx-auto sm:max-w-md"
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b-2 border-pasto-900/15 bg-cal px-4 py-3">
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-linea bg-cal px-4 py-2.5">
         <h2 className="text-xl font-bold">{title}</h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="grid size-12 place-items-center rounded-full bg-white active:scale-[0.97]"
+          className="boton-redondo"
         >
-          <X aria-hidden className="size-7" strokeWidth={2.5} />
+          <X aria-hidden className="size-6" strokeWidth={2.25} />
         </button>
       </div>
       <div className="flex flex-col gap-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{children}</div>

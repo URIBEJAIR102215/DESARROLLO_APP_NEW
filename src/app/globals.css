@@ -1,36 +1,68 @@
 @import "tailwindcss";
 
 /*
- * Paleta "Campo-First": colores de potrero con contraste alto
- * (texto oscuro sobre fondos claros, legible bajo el sol).
- * Los colores de alerta siguen el semáforo: rojo / amarillo / verde.
+ * Paleta de campo: verde bosque como acento, neutros cálidos de piedra y
+ * semáforo sobrio. El texto va siempre oscuro sobre claro (o blanco sobre
+ * verde profundo) para que se lea bajo el sol.
  */
 @theme {
-  --font-sans: var(--font-atkinson), system-ui, sans-serif;
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
 
-  /* Fondo "cal" (pared encalada) y tinta verde-negra: contraste AAA */
-  --color-cal: #eceee6;
-  --color-tinta: #1d2418;
+  /* Neutros cálidos: fondo de pantalla, lados en escritorio, líneas y tinta */
+  --color-cal: #f5f2eb;
+  --color-margen: #e8e3d8;
+  --color-piedra: #ece7dc;
+  --color-linea: #e4ded1;
+  --color-borde: #958e7e; /* contorno fino de los campos: 3:1 sobre blanco */
+  --color-tinta: #1b211c;
+  --color-tenue: #565b50; /* texto secundario: 6:1 sobre el fondo */
 
-  --color-pasto-100: #e3efd9;
-  --color-pasto-500: #3f8a4f;
-  --color-pasto-700: #1f4d2b;
-  --color-pasto-900: #12301a;
+  --color-pasto-100: #e1ebe2;
+  --color-pasto-200: #c3d6c7;
+  --color-pasto-500: #2f7d50;
+  --color-pasto-700: #1c4a33;
+  --color-pasto-900: #10301f;
 
-  --color-tierra-100: #efe4d6;
-  --color-tierra-500: #9a6b3f;
-  --color-tierra-700: #6b4423;
-  --color-tierra-900: #3d2612;
+  --color-tierra-100: #f1e8db;
+  --color-tierra-500: #8f6239;
+  --color-tierra-700: #6b4626;
+  --color-tierra-900: #3c2613;
 
-  --color-sol-100: #fbefc4;
-  --color-sol-500: #e0a800;
-  --color-sol-700: #8a6400;
-  --color-sol-900: #4a3500;
+  --color-sol-100: #f8eed3;
+  --color-sol-500: #d19200;
+  --color-sol-700: #7d5400;
+  --color-sol-900: #432d00;
 
-  --color-alerta-100: #fadcd6;
-  --color-alerta-500: #c8321e;
-  --color-alerta-700: #9b2312;
-  --color-alerta-900: #5a1206;
+  --color-alerta-100: #f9e7e2;
+  --color-alerta-500: #c23b24;
+  --color-alerta-700: #9d2a17;
+  --color-alerta-900: #55140a;
+
+  /* Sombra corta y cálida: separa la tarjeta del fondo sin dibujar un contorno */
+  --shadow-tarjeta: 0 0 0 1px rgb(60 45 20 / 0.05), 0 1px 2px rgb(60 45 20 / 0.07), 0 4px 12px rgb(60 45 20 / 0.05);
+}
+
+/* Superficie blanca base de toda la app */
+@utility tarjeta {
+  background: white;
+  border-radius: 1.125rem;
+  box-shadow: var(--shadow-tarjeta);
+}
+
+/* Botón redondo de solo ícono (volver, mes anterior, cerrar) */
+@utility boton-redondo {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 9999px;
+  background: white;
+  box-shadow: var(--shadow-tarjeta);
+  transition: transform 0.12s ease-out;
+  &:active {
+    transform: scale(0.95);
+  }
 }
 
 html {
@@ -44,8 +76,28 @@ body {
   color: var(--color-tinta);
 }
 
+h1,
+h2 {
+  letter-spacing: -0.015em;
+}
+
+/* Más ancho que la columna (max-w-md = 504 px con la base de 18 px): lados neutros */
+@media (min-width: 505px) {
+  body {
+    background: var(--color-margen);
+  }
+}
+
 /* Foco muy visible para quien navega con teclado o lector de pantalla */
 :focus-visible {
-  outline: 4px solid var(--color-sol-500);
+  outline: 3px solid var(--color-pasto-500);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+  }
 }

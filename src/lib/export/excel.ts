@@ -5,7 +5,7 @@
  * Los pesos van en kg y lb, como en el resto de la app.
  */
 import { HEALTH_LABELS } from "@/lib/alerts/alerts";
-import { CATEGORY_LABEL, STATUS_LABEL } from "@/lib/db/animals";
+import { CATEGORY_LABEL, ORIGEN_LABEL, STATUS_LABEL } from "@/lib/db/animals";
 import { getDB, type GanaderiaDB } from "@/lib/db/dexie";
 import { methodLabel } from "@/lib/db/weights";
 import type {
@@ -47,8 +47,8 @@ const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 /** "2026-12-13T15:20:00Z" → "2026-12-13" (Excel la ordena bien como texto). */
 const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : null);
 
-/** Arma las 6 hojas. Si viene animalId, solo con lo de ese animal (y sus crías en Nacimientos). */
-export function buildSheets(data: ExportData, animalId?: string): Sheet[] {
+/** Arma las 6 hojas (sin Gastos para un empleado). Si viene animalId, solo con lo de ese animal (y sus crías en Nacimientos). */
+export function buildSheets(data: ExportData, animalId?: string, conGastos = true): Sheet[] {
   const byId = new Map(data.animals.map((a) => [a.id, a]));
   const name = (id: string | null | undefined) => (id ? (byId.get(id)?.name ?? "(borrado)") : null);
   const mine = <T extends { animal_id?: string | null }>(rows: T[]) =>
@@ -62,7 +62,7 @@ export function buildSheets(data: ExportData, animalId?: string): Sheet[] {
   const byName = (a: { Animal?: unknown }, b: { Animal?: unknown }) =>
     String(a.Animal ?? "").localeCompare(String(b.Animal ?? ""), "es");
 
-  return [
+  const sheets: Sheet[] = [
     {
       name: "Inventario",
       rows: [...animals]
@@ -71,8 +71,9 @@ export function buildSheets(data: ExportData, animalId?: string): Sheet[] {
           Nombre: a.name,
           Categoría: CATEGORY_LABEL[a.category],
           Sexo: v(a.sex),
-          Origen: a.origin === "nacimiento" ? "Nació en la finca" : "Inventario inicial",
+          Origen: ORIGEN_LABEL[a.origin],
           "Fecha de nacimiento": v(a.birth_date),
+          "Fecha aproximada": a.nacimiento_aprox ? "Sí" : null,
           Madre: name(a.mother_id),
           Estado: STATUS_LABEL[a.status],
           "Fecha de baja": v(a.status_date),
@@ -131,6 +132,7 @@ export function buildSheets(data: ExportData, animalId?: string): Sheet[] {
           Animal: name(h.animal_id),
           Categoría: HEALTH_LABELS[h.category],
           Producto: h.product_name,
+          "ml aplicados": h.dosis_ml ?? null,
           Lote: v(h.batch_lot),
           Responsable: v(h.responsible),
           "Fecha de aplicación": h.event_date,
@@ -149,13 +151,15 @@ export function buildSheets(data: ExportData, animalId?: string): Sheet[] {
           Animal: name(r.animal_id),
           Evento: REPRO_LABEL[r.event_type],
           Fecha: r.event_date,
-          Toro: v(r.bull_name_or_id),
+          Método: r.event_type === "servicio_inseminacion" ? (r.metodo_servicio === "inseminacion" ? "Inseminación artificial" : "Monta natural") : null,
+          "Toro o pajilla": v(r.bull_name_or_id),
           "Parto estimado": v(r.estimated_birth_date),
           Cría: name(r.calf_id),
           Notas: v(r.notes),
         })),
     },
   ];
+  return conGastos ? sheets : sheets.filter((s) => s.name !== "Gastos");
 }
 
 export async function loadExportData(db: GanaderiaDB = getDB()): Promise<ExportData> {

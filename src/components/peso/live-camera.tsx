@@ -88,11 +88,11 @@ export function LiveCamera({
 
   const Silhouette = view === "lateral" ? SideSilhouette : RearSilhouette;
   const btn =
-    "flex min-h-14 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-pasto-900 px-2 text-lg font-bold active:scale-[0.97]";
+    "flex min-h-13 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl px-2 text-base font-semibold transition-transform active:scale-[0.97]";
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border-2 border-pasto-900 bg-tinta">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-pasto-900">
         {live ? (
           <video ref={videoRef} playsInline muted className="size-full object-cover" />
         ) : value && preview ? (
@@ -126,17 +126,17 @@ export function LiveCamera({
             <Camera aria-hidden className="size-6" strokeWidth={2.5} />
             {value ? "Repetir con cámara y silueta" : "Abrir cámara con silueta"}
           </button>
-          <label htmlFor={`${id}-sys`} className={`${btn} bg-white`}>
+          <label htmlFor={`${id}-sys`} className={`${btn} bg-white text-center text-sm leading-tight shadow-tarjeta`}>
             <Camera aria-hidden className="size-6" /> Cámara del teléfono
           </label>
           <input id={`${id}-sys`} type="file" accept="image/*" capture="environment" className="sr-only" onChange={onFile} />
-          <label htmlFor={`${id}-gal`} className={`${btn} bg-white`}>
+          <label htmlFor={`${id}-gal`} className={`${btn} bg-white text-center text-sm leading-tight shadow-tarjeta`}>
             <ImageIcon aria-hidden className="size-6" /> Galería
           </label>
           <input id={`${id}-gal`} type="file" accept="image/*" className="sr-only" onChange={onFile} />
         </div>
       )}
-      {error && <p className="text-base font-bold text-alerta-700">{error}</p>}
+      {error && <p className="text-sm font-semibold text-alerta-700">{error}</p>}
     </div>
   );
 }

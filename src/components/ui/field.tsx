@@ -12,17 +12,21 @@ export function Field({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-lg font-bold">
+      <label htmlFor={htmlFor} className="text-base font-semibold">
         {label}
       </label>
       {children}
-      {hint && <p className="text-base text-tinta/75">{hint}</p>}
+      {hint && <p className="text-sm text-tenue">{hint}</p>}
     </div>
   );
 }
 
 export const inputClass =
-  "min-h-14 w-full rounded-2xl border-2 border-pasto-900/60 bg-white px-4 text-lg focus:border-pasto-700";
+  "min-h-13 w-full rounded-xl border border-borde bg-white px-4 text-base placeholder:text-tenue focus:border-pasto-700";
+
+/** Buscador: superficie blanca con sombra, sin contorno (el ícono va encima, a la izquierda) */
+export const searchClass =
+  "min-h-13 w-full rounded-2xl bg-white pl-11 pr-4 text-base shadow-tarjeta placeholder:text-tenue";
 
 /** Grupo de opciones grandes tipo "botón" (mejor que un <select> con el pulgar). */
 export function Choice<T extends string>({
@@ -51,8 +55,8 @@ export function Choice<T extends string>({
             role="radio"
             aria-checked={checked}
             onClick={() => onChange(o.value)}
-            className={`flex min-h-14 ${columns === 1 ? "flex-row justify-start gap-3 px-4 text-left" : "flex-col justify-center gap-1 px-2 text-center"} items-center rounded-2xl border-2 py-2 text-lg font-bold leading-tight transition-transform active:scale-[0.97] ${
-              checked ? "border-pasto-900 bg-pasto-700 text-white" : "border-pasto-900/40 bg-white text-tinta"
+            className={`flex min-h-13 ${columns === 1 ? "flex-row justify-start gap-3 px-4 text-left text-base" : `flex-col justify-center gap-1 text-center ${columns === 4 ? "px-1 text-sm" : "px-2 text-base"}`} items-center rounded-xl py-2 font-semibold leading-tight transition-transform active:scale-[0.97] ${
+              checked ? "bg-pasto-700 text-white shadow-sm" : "bg-white text-tinta ring-1 ring-inset ring-tinta/15"
             }`}
           >
             {o.icon}

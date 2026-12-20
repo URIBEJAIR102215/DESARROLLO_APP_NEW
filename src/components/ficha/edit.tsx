@@ -11,8 +11,8 @@ import { Sheet } from "@/components/ui/sheet";
 import { isPossibleMother, updateAnimal } from "@/lib/db/animals";
 import { getDB } from "@/lib/db/dexie";
 import type { Animal, AnimalCategory } from "@/lib/db/types";
-import { todayISO } from "@/lib/dates/dates";
 import type { ProcessedPhoto } from "@/lib/images/compress";
+import { NacimientoField, type Nacimiento } from "./nacimiento-field";
 import { SectionButton } from "./section";
 
 /** Corregir nombre, categoría, fecha, madre o foto. */
@@ -21,7 +21,7 @@ export function EditAnimal({ animal }: { animal: Animal }) {
   const [name, setName] = useState(animal.name);
   const [category, setCategory] = useState<AnimalCategory>(animal.category);
   const [sex, setSex] = useState(animal.sex ?? null);
-  const [date, setDate] = useState(animal.birth_date ?? "");
+  const [nac, setNac] = useState<Nacimiento>({ fecha: animal.birth_date ?? "", aprox: Boolean(animal.nacimiento_aprox) });
   const [mother, setMother] = useState(animal.mother_id ?? null);
   const [photo, setPhoto] = useState<ProcessedPhoto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +35,7 @@ export function EditAnimal({ animal }: { animal: Animal }) {
     setName(animal.name);
     setCategory(animal.category);
     setSex(animal.sex ?? null);
-    setDate(animal.birth_date ?? "");
+    setNac({ fecha: animal.birth_date ?? "", aprox: Boolean(animal.nacimiento_aprox) });
     setMother(animal.mother_id ?? null);
     setPhoto(null);
     setError(null);
@@ -44,13 +44,15 @@ export function EditAnimal({ animal }: { animal: Animal }) {
 
   async function save() {
     if (!name.trim()) return setError("El nombre no puede quedar vacío.");
+    if (category === "ternero" && !sex) return setError("Elige si es hembra o macho.");
     await updateAnimal(
       animal,
       {
         name: name.trim(),
         category,
         sex: category === "ternero" ? sex : category === "vaca" ? "hembra" : "macho",
-        birth_date: date || null,
+        birth_date: nac.fecha || null,
+        nacimiento_aprox: nac.aprox,
         mother_id: mother,
       },
       photo,
@@ -90,13 +92,11 @@ export function EditAnimal({ animal }: { animal: Animal }) {
             ]}
           />
         )}
-        <Field label="Fecha de nacimiento" htmlFor="efecha">
-          <input id="efecha" type="date" max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
-        </Field>
+        <NacimientoField key={String(open)} id="efecha" value={nac} onChange={setNac} />
         <Field label="Madre">
           <AnimalPicker animals={mothers} value={mother} onChange={setMother} emptyText="No hay vacas registradas." />
         </Field>
-        {error && <p className="text-lg font-bold text-alerta-700">{error}</p>}
+        {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
         <Button onClick={save}>Guardar cambios</Button>
       </Sheet>
     </>

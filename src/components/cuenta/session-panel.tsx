@@ -1,0 +1,133 @@
+"use client";
+
+import { useLiveQuery } from "dexie-react-hooks";
+import { Link2, LogOut } from "lucide-react";
+import { useState } from "react";
+import { useSync } from "@/components/sync-provider";
+import { Button } from "@/components/ui/button";
+import { Choice } from "@/components/ui/field";
+import { Sheet } from "@/components/ui/sheet";
+import { activarCuenta, cerrarSesion, consultarEntrada, contarLocales, revisarPendientes, type Pendientes } from "@/lib/auth/access";
+import { rolDevHabilitado, setRolDev, useCuenta, useRol, type Cuenta, type Rol } from "@/lib/auth/session";
+import { isSupabaseConfigured } from "@/lib/sync/supabase-client";
+import { AccessPanel, backend, LoginForm, registros, useAccion } from "./access-panel";
+
+const ROL_LABEL: Record<Rol, string> = { dueno: "Dueño", empleado: "Empleado" };
+
+/** Sesión del teléfono: entrar, ver con qué cuenta se trabaja y cerrar sesión. */
+export function SessionPanel() {
+  const cuenta = useCuenta();
+  if (!isSupabaseConfigured()) {
+    return (
+      <>
+        <p className="rounded-2xl bg-sol-100 p-4 text-base">
+          La nube todavía no está conectada (faltan las llaves de Supabase en <code>.env.local</code>). Todo se guarda
+          en este teléfono sin problema. Para invitar empleados hace falta la nube.
+        </p>
+        {rolDevHabilitado() && <RolDev />}
+      </>
+    );
+  }
+  return cuenta ? <Sesion cuenta={cuenta} /> : <AccessPanel />;
+}
+
+function Sesion({ cuenta }: { cuenta: Cuenta }) {
+  const { online, lastResult, syncNow } = useSync();
+  const { run, busy, error } = useAccion();
+  const [salida, setSalida] = useState<Pendientes | null>(null);
+  const locales = useLiveQuery(() => contarLocales(), [cuenta.user_id], 0);
+  // La sesión venció: se entra otra vez con el mismo correo, sin perder nada
+  const vencida = online && lastResult?.state === "sin_sesion";
+
+  const salir = (perderPendientes: boolean) =>
+    run(async () => {
+      await cerrarSesion({ perderPendientes });
+      window.location.reload();
+    });
+
+  async function renovar(correo: string | null) {
+    const e = await consultarEntrada(backend(), correo);
+    if (e.estado === "listo") {
+      await activarCuenta(e.cuenta, { vincular: false, backend: backend() });
+      window.location.reload();
+    } else await syncNow(); // sin acceso: la sincronización lo deja marcado
+  }
+
+  return (
+    <section className="flex flex-col gap-3 tarjeta p-4">
+      <p className="text-base">
+        Respaldando como <strong>{cuenta.email}</strong>
+        <br />
+        {ROL_LABEL[cuenta.rol]}
+        {cuenta.hacienda && <> de {cuenta.hacienda}</>}
+      </p>
+      {vencida && (
+        <>
+          <p className="rounded-xl bg-sol-100 p-3 text-base">Tu sesión venció. Entra otra vez: lo que registraste sigue aquí.</p>
+          <LoginForm busy={busy} online={online} run={run} fijo={cuenta.email} onDone={renovar} />
+        </>
+      )}
+      {locales > 0 && cuenta.rol === "dueno" && cuenta.activo && (
+        <>
+          <p className="rounded-xl bg-sol-100 p-3 text-base">
+            En este teléfono hay {registros(locales)} de antes de entrar, sin respaldo. ¿Son de esta hacienda?
+          </p>
+          <Button
+            variant="secundario"
+            Icon={Link2}
+            disabled={busy || !online}
+            onClick={() => run(() => activarCuenta(cuenta, { vincular: true, backend: backend() }).then(() => window.location.reload()))}
+          >
+            Vincular a mi hacienda
+          </Button>
+        </>
+      )}
+      {error}
+      <Button
+        variant="secundario"
+        Icon={LogOut}
+        disabled={busy}
+        onClick={() =>
+          run(async () => {
+            const p = await revisarPendientes();
+            if (p.total === 0) await salir(false);
+            else setSalida(p);
+          })
+        }
+      >
+        Cerrar sesión
+      </Button>
+      <Sheet open={salida !== null} title="Hay cambios sin subir" onClose={() => setSalida(null)}>
+        <p className="text-base">
+          Faltan por subir <strong>{salida?.records}</strong> registros y <strong>{salida?.photos}</strong> fotos. Si cierras sesión ahora,{" "}
+          <strong>se pierden para siempre</strong>.
+        </p>
+        <Button onClick={() => setSalida(null)}>No cerrar todavía</Button>
+        <Button variant="peligro" disabled={busy} onClick={() => void salir(true)}>
+          Cerrar sesión y perderlos
+        </Button>
+      </Sheet>
+    </section>
+  );
+}
+
+/** Solo con `npm run dev` y sin Supabase: para ver la app con cada rol. */
+function RolDev() {
+  const rol = useRol();
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl border-2 border-dashed border-borde p-4">
+      <p className="text-base font-semibold">Probar como (solo en desarrollo)</p>
+      <Choice<Rol>
+        name="Rol de prueba"
+        columns={2}
+        value={rol}
+        onChange={setRolDev}
+        options={[
+          { value: "dueno", label: "Dueño" },
+          { value: "empleado", label: "Empleado" },
+        ]}
+      />
+      <p className="text-sm text-tenue">Cambia lo que se ve. No borra nada.</p>
+    </section>
+  );
+}

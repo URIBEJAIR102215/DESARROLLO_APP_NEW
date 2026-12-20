@@ -25,7 +25,6 @@ describe("salud y cuidados", () => {
         product_name: "Ivermectina 1%",
         event_date: today,
         next_due_date: addToISODate(today, { days: 30 }),
-        cost_per_animal: 2.5,
         withdrawal_days_milk: 0,
         photo,
       },
@@ -37,10 +36,7 @@ describe("salud y cuidados", () => {
     expect(rows[0].photo_url).toMatch(/^local:/);
     expect(rows[0].photo_url).not.toBe(rows[1].photo_url);
 
-    const expenses = await db.expenses.toArray();
-    expect(expenses).toHaveLength(2);
-    const forFirst = expenses.find((e) => e.health_record_id === rows[0].id);
-    expect(forFirst).toMatchObject({ category: "salud", amount: 2.5, animal_id: a.id });
+    expect(await db.expenses.count()).toBe(0); // el costo manual ya no existe
 
     const alerts = buildAlerts(await db.animals.toArray(), await db.health_records.toArray(), [], today);
     expect(alerts.map((x) => x.level)).toEqual(["verde", "verde"]);
@@ -65,7 +61,7 @@ describe("salud y cuidados", () => {
   it("desparasitación y vitaminas juntas: 2 filas el mismo día, el control y el costo van en la desparasitación", async () => {
     const a = await registerAnimal({ mode: "inventario", name: "Luna", category: "vaca", photo }, db);
     await registerDeworm(
-      { mode: "juntas", animalIds: [a.id], dewormer: "Ivermectina", vitamin: "AD3E", event_date: "2026-12-13", next_due_date: "2027-03-13", cost_per_animal: 3 },
+      { mode: "juntas", animalIds: [a.id], dewormer: "Ivermectina", vitamin: "AD3E", event_date: "2026-12-13", next_due_date: "2027-03-13" },
       db,
     );
     const rows = await db.health_records.toArray();
@@ -73,7 +69,7 @@ describe("salud y cuidados", () => {
       ["desparasitacion", "Ivermectina", "2027-03-13"],
       ["vitaminas", "AD3E", null],
     ]);
-    expect(await db.expenses.count()).toBe(1);
+    expect(await db.productos_salud.count()).toBe(2);
   });
 
   it("en 2 dosis: la vitamina queda como alerta y al registrarla se cierra", async () => {

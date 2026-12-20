@@ -1,0 +1,82 @@
+/** Nube falsa en memoria, compartida por varios "teléfonos". Imita lo que hace supabase/schema.sql. */
+import { guardarCuenta, type Acceso, type Cuenta } from "@/lib/auth/session";
+import { columnasDe, FILAS_POR_PAGINA } from "@/lib/sync/pull";
+import { NetworkError, type SyncBackend } from "@/lib/sync/sync-engine";
+import { paraSubir } from "@/lib/sync/supabase-backend";
+
+type Fila = Record<string, unknown>;
+const DINERO = ["expenses", "precios_leche", "precios_productos_salud", "finanzas_leche", "costos_salud"];
+const UNICO: Record<string, string> = { registros_leche: "fecha", precios_leche: "vigente_desde" };
+
+export const HACIENDA = "00000000-0000-4000-8000-0000000000a1";
+export const DUENO: Cuenta = {
+  user_id: HACIENDA, email: "duena@x.test", hacienda_id: HACIENDA, hacienda: "La Esperanza", rol: "dueno", nombre: null, activo: true, verificado_at: "",
+};
+export const EMPLEADO: Cuenta = { ...DUENO, user_id: "00000000-0000-4000-8000-0000000000b2", email: "pedro@x.test", rol: "empleado", nombre: "Pedro" };
+
+export class Nube {
+  tablas = new Map<string, Map<string, Fila>>();
+  fotos = new Set<string>();
+  accesos = new Map<string, Acceso | null>([[DUENO.user_id, DUENO], [EMPLEADO.user_id, EMPLEADO]]);
+  llamadas: string[] = [];
+  /** Se ejecuta en medio de cada subida (para simular que alguien edita a la vez) */
+  alSubir: (tabla: string) => Promise<void> | void = () => {};
+  private reloj = Date.parse("2026-12-20T12:00:00Z");
+
+  hora = () => new Date((this.reloj += 1000)).toISOString();
+  tabla(t: string) {
+    if (!this.tablas.has(t)) this.tablas.set(t, new Map());
+    return this.tablas.get(t)!;
+  }
+  poner(t: string, fila: Fila) {
+    const h = this.hora();
+    this.tabla(t).set(String(fila[columnasDe(t).id]), { created_at: h, updated_at: h, ...fila, server_updated_at: h });
+  }
+  borrar(t: string, id: string) {
+    this.tabla(t).delete(id);
+    this.tabla("registros_borrados").set(`${t}/${id}`, { tabla: t, registro_id: id, borrado_at: this.hora() });
+  }
+
+  /** Un teléfono con la sesión de `cuenta`. */
+  telefono(cuenta: Cuenta, sinRed = () => false): SyncBackend {
+    const pedir = (que: string, tabla?: string) => {
+      if (sinRed()) throw new NetworkError("Failed to fetch");
+      this.llamadas.push(que);
+      if (tabla && DINERO.includes(tabla) && this.accesos.get(cuenta.user_id)?.rol !== "dueno") throw new Error(`permiso denegado: ${tabla}`);
+    };
+    return {
+      getUserId: async () => cuenta.user_id,
+      miAcceso: async () => (pedir("acceso"), this.accesos.get(cuenta.user_id) ?? null),
+      descargar: async (t, desde) => {
+        pedir(`bajar:${t}`, t);
+        const c = columnasDe(t);
+        const k = (f: Fila) => `${f[c.hora]}|${f[c.id]}`;
+        return [...this.tabla(t).values()]
+          .filter((f) => !desde || k(f) > `${desde.hora}|${desde.id}`)
+          .sort((a, b) => k(a).localeCompare(k(b)))
+          .slice(0, FILAS_POR_PAGINA)
+          .map((f) => ({ ...f }));
+      },
+      upsert: async (t, fila) => {
+        pedir(`subir:${t}`, t);
+        await this.alSubir(t);
+        const id = String(fila.id);
+        const vieja = this.tabla(t).get(id);
+        if (t === "solicitudes_baja") {
+          if (!vieja) this.poner(t, { ...paraSubir(t, fila), estado: "pendiente" });
+          return;
+        }
+        const unico = UNICO[t];
+        if (unico && [...this.tabla(t).values()].some((f) => f.id !== id && f[unico] === fila[unico])) throw new Error("duplicate key value");
+        const nueva = { ...vieja, ...paraSubir(t, fila) };
+        if (t === "animals" && cuenta.rol === "empleado") nueva.status = vieja?.status ?? "activo";
+        this.poner(t, nueva);
+      },
+      remove: async (t, id) => (pedir(`borrar:${t}`, t), this.borrar(t, id)),
+      uploadPhoto: async (ruta) => (pedir("foto"), void this.fotos.add(ruta)),
+    };
+  }
+}
+
+/** Cambia de teléfono: las pruebas comparten la cuenta guardada. */
+export const usar = (c: Cuenta | null) => guardarCuenta(c);

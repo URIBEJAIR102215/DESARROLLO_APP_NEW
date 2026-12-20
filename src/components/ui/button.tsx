@@ -4,14 +4,14 @@ import type { LucideIcon } from "lucide-react";
 type Variant = "primario" | "secundario" | "peligro" | "suave";
 
 const STYLES: Record<Variant, string> = {
-  primario: "bg-pasto-700 text-white border-pasto-900",
-  secundario: "bg-white text-tinta border-pasto-900",
-  peligro: "bg-alerta-700 text-white border-alerta-900",
-  suave: "bg-pasto-100 text-pasto-900 border-transparent",
+  primario: "bg-pasto-700 text-white shadow-sm",
+  secundario: "bg-white text-pasto-900 shadow-tarjeta",
+  peligro: "bg-alerta-700 text-white shadow-sm",
+  suave: "bg-pasto-100 text-pasto-900",
 };
 
 const BASE =
-  "inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 px-5 text-lg font-bold transition-transform active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100";
+  "inline-flex min-h-13 items-center justify-center gap-2 rounded-2xl px-5 text-base font-semibold transition-transform active:scale-[0.97] disabled:bg-piedra disabled:text-tenue disabled:shadow-none disabled:active:scale-100";
 
 interface Common {
   variant?: Variant;
@@ -30,7 +30,7 @@ export function Button({
 }: Common & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button type="button" className={`${BASE} ${STYLES[variant]} ${className}`} {...rest}>
-      {Icon && <Icon aria-hidden className="size-6 shrink-0" strokeWidth={2.5} />}
+      {Icon && <Icon aria-hidden className="size-5.5 shrink-0" strokeWidth={2.25} />}
       {children}
     </button>
   );
@@ -39,7 +39,7 @@ export function Button({
 export function ButtonLink({ href, variant = "primario", Icon, className = "", children }: Common & { href: string }) {
   return (
     <Link href={href} className={`${BASE} ${STYLES[variant]} ${className}`}>
-      {Icon && <Icon aria-hidden className="size-6 shrink-0" strokeWidth={2.5} />}
+      {Icon && <Icon aria-hidden className="size-5.5 shrink-0" strokeWidth={2.25} />}
       {children}
     </Link>
   );

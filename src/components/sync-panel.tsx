@@ -12,6 +12,7 @@ const RESULT_TEXT = {
   sin_internet: "No hay señal. Se sube solo cuando vuelva.",
   sin_configurar: "La nube no está conectada todavía.",
   sin_sesion: "Entra con tu correo (abajo) para poder subir.",
+  sin_acceso: "El dueño desactivó tu acceso. No se sube ni se baja nada.",
 } as const;
 
 /** Lista de lo que falta subir, con el motivo si algo falló. */
@@ -22,30 +23,32 @@ export function SyncPanel() {
 
   const errors = rows.filter((r) => r.status === "error").length;
   const note =
-    lastResult && lastResult.state !== "ok"
+    lastResult?.state === "error"
+      ? `La nube respondió con un error: ${lastResult.message}`
+      : lastResult && lastResult.state !== "ok"
       ? RESULT_TEXT[lastResult.state]
       : lastResult?.state === "ok" && lastResult.waiting > 0
         ? `${lastResult.waiting} registros esperan a que suban sus fotos.`
         : null;
 
   return (
-    <section aria-labelledby="pendientes" className="flex flex-col gap-3 rounded-2xl bg-white p-4">
-      <h2 id="pendientes" className="text-xl font-bold">
+    <section aria-labelledby="pendientes" className="flex flex-col gap-3 tarjeta p-4">
+      <h2 id="pendientes" className="text-lg font-bold">
         Qué falta subir
       </h2>
-      {note && <p className="rounded-xl bg-sol-100 p-3 text-lg">{note}</p>}
+      {note && <p className="rounded-xl bg-sol-100 p-3 text-base">{note}</p>}
       {rows.length === 0 ? (
-        <p className="text-lg">Nada. Todo está respaldado.</p>
+        <p className="text-base">Nada. Todo está respaldado.</p>
       ) : (
         <>
-          <ul className="flex flex-col divide-y-2 divide-cal">
+          <ul className="flex flex-col divide-y divide-linea">
             {rows.slice(0, MAX_VISIBLE).map((r) => {
               const Icon = r.kind === "foto" ? Camera : r.kind === "borrado" ? Trash2 : FileText;
               return (
                 <li key={r.seq} className="flex items-start gap-3 py-2">
                   <Icon aria-hidden className="mt-1 size-6 shrink-0" strokeWidth={2.5} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-lg">
+                    <p className="text-base">
                       <strong>
                         {r.kind === "foto" ? "Foto de " : r.kind === "borrado" ? "Borrar " : ""}
                         {r.kind === "registro" ? r.what : r.what.toLowerCase()}
@@ -57,7 +60,7 @@ export function SyncPanel() {
                         Falló {r.attempts} {r.attempts === 1 ? "vez" : "veces"}: {r.error ?? "sin detalle"}
                       </p>
                     ) : (
-                      <p className="text-base text-tinta/75">Pendiente</p>
+                      <p className="text-base text-tenue">Pendiente</p>
                     )}
                   </div>
                 </li>

@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible } from "next/font/google";
+import { Figtree } from "next/font/google";
+import { AccessGate } from "@/components/cuenta/access-gate";
 import { PwaProvider } from "@/components/pwa-provider";
 import { SyncProvider } from "@/components/sync-provider";
 import "./globals.css";
 
-// Tipografía diseñada para baja visión: letras que no se confunden (1/l/I, 0/O)
-const atkinson = Atkinson_Hyperlegible({
-  variable: "--font-atkinson",
+// Tipografía moderna y abierta, con cero sin tachar y cifras tabulares para los contadores
+const figtree = Figtree({
+  variable: "--font-figtree",
   subsets: ["latin"],
-  weight: ["400", "700"],
 });
 
 export const metadata: Metadata = {
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1f4d2b",
+  themeColor: "#1c4a33",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -31,10 +31,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${atkinson.variable} h-full antialiased`}>
+    <html lang="es" className={`${figtree.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <PwaProvider>
-          <SyncProvider>{children}</SyncProvider>
+          <SyncProvider>
+            <AccessGate>{children}</AccessGate>
+          </SyncProvider>
         </PwaProvider>
       </body>
     </html>

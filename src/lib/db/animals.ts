@@ -2,17 +2,25 @@
  * Operaciones de ganado. Todo pasa por saveRecord/attachPhoto, así queda
  * en el teléfono y en la cola de sincronización.
  */
+import { getRol } from "@/lib/auth/session";
+import { formatAge } from "@/lib/dates/dates";
 import type { ProcessedPhoto } from "@/lib/images/compress";
 import { getDB, type GanaderiaDB } from "./dexie";
 import { attachPhoto, newId, patchRecord, saveRecord } from "./repository";
 import type { Animal, AnimalCategory, AnimalStatus, ISODate } from "./types";
 
 export interface NewAnimalInput {
-  mode: "nacimiento" | "inventario";
+  mode: Animal["origin"];
   name: string;
   category: AnimalCategory;
   sex?: "hembra" | "macho" | null;
   birth_date?: ISODate | null;
+  nacimiento_aprox?: boolean;
+  /** Por defecto "activo". Un empleado no puede registrar bajas. */
+  status?: AnimalStatus;
+  status_date?: ISODate | null;
+  /** Solo dueño: se guarda como gasto del animal, nunca en la ficha */
+  compra?: { precio: number; fecha: ISODate } | null;
   mother_id?: string | null;
   notes?: string | null;
   photo: ProcessedPhoto;
@@ -21,7 +29,7 @@ export interface NewAnimalInput {
 /** Edita los datos básicos y, si llega, cambia la foto. */
 export async function updateAnimal(
   animal: Animal,
-  changes: Partial<Pick<Animal, "name" | "category" | "sex" | "birth_date" | "mother_id" | "notes">>,
+  changes: Partial<Pick<Animal, "name" | "category" | "sex" | "birth_date" | "nacimiento_aprox" | "mother_id" | "notes">>,
   photo?: ProcessedPhoto | null,
   db: GanaderiaDB = getDB(),
 ) {
@@ -46,6 +54,10 @@ export async function registerAnimal(input: NewAnimalInput, db: GanaderiaDB = ge
   const name = input.name.trim();
   if (!name) throw new Error("El nombre es obligatorio");
   if (!input.photo) throw new Error("La foto es obligatoria");
+  const dueno = getRol() === "dueno";
+  const status = input.status ?? "activo";
+  if (!dueno && status !== "activo") throw new Error("Solo el dueño puede registrar un animal dado de baja.");
+  if (!dueno && input.compra) throw new Error("Solo el dueño maneja precios y gastos.");
 
   const id = newId();
   const photo = await attachPhoto(
@@ -69,12 +81,13 @@ export async function registerAnimal(input: NewAnimalInput, db: GanaderiaDB = ge
       sex: input.sex ?? null,
       origin: input.mode,
       birth_date: input.birth_date ?? null,
+      nacimiento_aprox: Boolean(input.birth_date && input.nacimiento_aprox),
       mother_id: input.mother_id ?? null,
       photo_url: photo.ref,
       thumbnail_url: photo.thumbnailRef,
       photo_taken_at: input.photo.takenAt?.toISOString() ?? null,
-      status: "activo",
-      status_date: null,
+      status,
+      status_date: status === "activo" ? null : (input.status_date ?? null),
       notes: input.notes?.trim() || null,
     },
     db,
@@ -84,6 +97,13 @@ export async function registerAnimal(input: NewAnimalInput, db: GanaderiaDB = ge
     await saveRecord(
       "reproductive_events",
       { animal_id: input.mother_id, event_type: "parto", event_date: input.birth_date, calf_id: id, notes: null },
+      db,
+    );
+  }
+  if (input.compra) {
+    await saveRecord(
+      "expenses",
+      { animal_id: id, health_record_id: null, category: "otro", amount: input.compra.precio, expense_date: input.compra.fecha, notes: "Compra del animal" },
       db,
     );
   }
@@ -98,11 +118,23 @@ export async function changeStatus(
   notes?: string | null,
   db: GanaderiaDB = getDB(),
 ) {
+  if (getRol() !== "dueno") throw new Error("Solo el dueño puede dar de baja. Envíale una solicitud.");
   const current = await db.animals.get(id);
   if (!current) throw new Error("No existe el animal");
   const extra = notes?.trim() ? `${current.notes ? `${current.notes}\n` : ""}${notes.trim()}` : current.notes;
   return patchRecord("animals", id, { status, status_date: status === "activo" ? null : date, notes: extra ?? null }, db);
 }
+
+/** Edad para mostrar, con "Aprox." si no se sabe la fecha exacta. */
+export function edadAnimal(a: Pick<Animal, "birth_date" | "nacimiento_aprox">) {
+  return a.birth_date && a.nacimiento_aprox ? `Aprox. ${formatAge(a.birth_date)}` : formatAge(a.birth_date);
+}
+
+export const ORIGEN_LABEL: Record<Animal["origin"], string> = {
+  nacimiento: "Nació en la finca",
+  compra: "Compra",
+  inventario: "Ya estaba en la finca",
+};
 
 export const CATEGORY_LABEL: Record<AnimalCategory, string> = { vaca: "Vaca", toro: "Toro", ternero: "Ternero" };
 export const STATUS_LABEL: Record<AnimalStatus, string> = {

@@ -42,32 +42,32 @@ export function PhotoPicker({
   }
 
   const btn =
-    "flex min-h-14 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-pasto-900 px-3 text-lg font-bold active:scale-[0.97]";
+    "flex min-h-13 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-2 text-base font-semibold transition-transform active:scale-[0.97]";
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-lg font-bold">{label}</span>
+      <span className="text-base font-semibold">{label}</span>
       {preview ? (
         // eslint-disable-next-line @next/next/no-img-element -- blob local, no pasa por el optimizador
-        <img src={preview} alt="Foto elegida" className="aspect-[4/3] w-full rounded-2xl border-2 border-pasto-900 object-cover" />
-      ) : (
-        <div className="grid aspect-[4/3] w-full place-items-center rounded-2xl border-2 border-dashed border-pasto-900/50 bg-white text-tinta/60">
-          {busy ? <LoaderCircle aria-label="Procesando foto" className="size-10 animate-spin" /> : <Camera aria-hidden className="size-14" />}
-        </div>
-      )}
+        <img src={preview} alt="Foto elegida" className="aspect-[4/3] w-full rounded-2xl object-cover" />
+      ) : busy ? (
+        <p className="flex min-h-12 items-center gap-2 text-base text-tenue">
+          <LoaderCircle aria-hidden className="size-5 animate-spin" /> Procesando foto…
+        </p>
+      ) : null}
       <div className="flex gap-2">
-        <label htmlFor={`${id}-cam`} className={`${btn} bg-pasto-700 text-white`}>
-          <Camera aria-hidden className="size-6" strokeWidth={2.5} />
+        <label htmlFor={`${id}-cam`} className={`${btn} bg-pasto-100 text-pasto-900`}>
+          <Camera aria-hidden className="size-5.5" strokeWidth={2.25} />
           {value ? "Otra foto" : "Tomar foto"}
         </label>
         <input id={`${id}-cam`} type="file" accept="image/*" capture="environment" className="sr-only" onChange={handle} />
-        <label htmlFor={`${id}-gal`} className={`${btn} bg-white`}>
-          <ImageIcon aria-hidden className="size-6" strokeWidth={2.5} />
+        <label htmlFor={`${id}-gal`} className={`${btn} bg-white ring-1 ring-inset ring-tinta/15`}>
+          <ImageIcon aria-hidden className="size-5.5" strokeWidth={2.25} />
           Galería
         </label>
         <input id={`${id}-gal`} type="file" accept="image/*" className="sr-only" onChange={handle} />
       </div>
-      {error && <p className="text-base font-bold text-alerta-700">{error}</p>}
+      {error && <p className="text-sm font-semibold text-alerta-700">{error}</p>}
     </div>
   );
 }

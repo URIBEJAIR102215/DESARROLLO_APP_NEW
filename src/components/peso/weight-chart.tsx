@@ -32,36 +32,36 @@ export function WeightChart({ records }: { records: WeightRecord[] }) {
     }));
 
   if (rows.length < 2) {
-    return <p className="text-base text-tinta/75">La gráfica aparece cuando hay al menos 2 pesos registrados.</p>;
+    return <p className="text-sm text-tenue">La gráfica aparece cuando hay al menos 2 pesos registrados.</p>;
   }
   const has = (k: "bascula" | "ia_foto") => rows.some((r) => r[k] != null);
 
   return (
     <figure className="flex flex-col gap-1">
-      <p className="text-base text-tinta/75">Peso en kg</p>
+      <p className="text-sm text-tenue">Peso en kg</p>
       <div className="h-64 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 4, left: -8 }}>
-            <CartesianGrid stroke="#1d241815" vertical={false} />
+            <CartesianGrid stroke="#1b211c15" vertical={false} />
             <XAxis
               dataKey="t"
               type="number"
               scale="time"
               domain={["dataMin - 86400000", "dataMax + 86400000"]}
               tickFormatter={(t) => dateFmt.format(t)}
-              tick={{ fontSize: 14, fill: "#1d2418" }}
-              stroke="#1d241840"
+              tick={{ fontSize: 14, fill: "#1b211c" }}
+              stroke="#1b211c40"
             />
             <YAxis
               domain={["auto", "auto"]}
-              tick={{ fontSize: 14, fill: "#1d2418" }}
-              stroke="#1d241840"
+              tick={{ fontSize: 14, fill: "#1b211c" }}
+              stroke="#1b211c40"
               width={44}
             />
             <Tooltip
               labelFormatter={(t) => dateFmt.format(Number(t))}
               formatter={(v, name) => [formatWeight(Number(v)), name]}
-              contentStyle={{ borderRadius: 12, border: "2px solid #1d241830", fontSize: 16 }}
+              contentStyle={{ borderRadius: 12, border: "1px solid #e4ded1", fontSize: 16 }}
             />
             <Legend wrapperStyle={{ fontSize: 16 }} />
             {has("bascula") && (
@@ -92,9 +92,11 @@ export function WeightChart({ records }: { records: WeightRecord[] }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <figcaption className="text-base text-tinta/75">
-        Las barritas sobre los puntos naranjas muestran el margen de la estimación.
-      </figcaption>
+      {has("ia_foto") && (
+        <figcaption className="text-sm text-tenue">
+          Las barritas sobre los puntos naranjas muestran el margen de la estimación.
+        </figcaption>
+      )}
     </figure>
   );
 }

@@ -11,7 +11,11 @@ export const TABLE_LABEL: Record<SyncedTableName, string> = {
   health_records: "Salud",
   expenses: "Gasto",
   reproductive_events: "Reproducción",
-  milk_records: "Leche",
+  registros_leche: "Leche",
+  precios_leche: "Precio de la leche",
+  productos_salud: "Producto",
+  precios_productos_salud: "Precio de producto",
+  solicitudes_baja: "Solicitud de baja",
 };
 
 export interface QueueRow {
