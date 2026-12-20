@@ -1,6 +1,6 @@
 # Plan: roles (`dueno` / `empleado`) y mejoras
 
-Creado en la Fase 0 y actualizado en las Fases 1 y 2, el 20-dic-2026. Rama `feat/roles-y-mejoras`, creada desde `0f6d1a8`
+Creado en la Fase 0 y actualizado en las Fases 1 a 3, el 20-dic-2026. Rama `feat/roles-y-mejoras`, creada desde `0f6d1a8`
 (rama local `mejora-auditoria-ux`), que es `main` más el rediseño visual.
 
 | Fase | Estado |
@@ -8,10 +8,11 @@ Creado en la Fase 0 y actualizado en las Fases 1 y 2, el 20-dic-2026. Rama `feat
 | 0. Plan | Hecha |
 | 1. Base de datos: roles, finanzas aparte, solicitudes de baja | Hecha en el repo. **Falta correr `schema.sql` en Supabase** |
 | 2. Datos del teléfono, sesión y sincronización | Hecha en el repo. **Falta probarla contra un Supabase real** |
-| 3 a 6 | Pendientes. Cada una espera confirmación |
+| 3. Control de acceso por rol en la interfaz | Hecha en el repo. Probada con el esquema real en un PostgreSQL local, **no en Supabase** |
+| 4 en adelante | Pendientes. Cada una espera confirmación |
 
 **Qué está confirmado y qué es propuesta.** La sección 1 describe la app de hoy. La sección 2.1 es lo que ya está en
-`supabase/schema.sql` y la 2.2 lo que ya hace la app. En la sección 5, las Fases 3 a 6 son propuestas: los ajustes de Búsqueda, Peso IA, Ganado
+`supabase/schema.sql` y la 2.2 lo que ya hace la app. En la sección 5, lo que sigue después de la Fase 3 son propuestas: los ajustes de Búsqueda, Peso IA, Ganado
 y Salud salen de problemas encontrados al revisar el código. Si los que tienes en mente son otros, cambia también la
 lista de archivos de esa fase.
 
@@ -129,11 +130,11 @@ Así quedó en la base de datos y en la app.
 | Registrar salud, preñez y peso | Sí | Sí, sin costos |
 | Registrar litros de leche | Sí | Sí, sin precio ni dinero |
 | Dar de baja o volver a activo | Sí | No. Envía una solicitud |
-| Borrar registros | Sí | No |
+| Borrar registros | Sí, animales desde la ficha | No |
 | Ver y registrar gastos, precios y cierres | Sí | No |
 | Invitar, desactivar y reactivar empleados | Sí | No |
 
-- **Leche cambia para el empleado.** Su pestaña no muestra precio, dinero del mes ni esas columnas del Excel. Para el dueño
+- **Leche cambia para el empleado.** Su pestaña no muestra precio, total, resumen del mes ni Excel. Para el dueño
   se ve igual.
 - **Sin señal:** el último rol conocido queda guardado en el teléfono. Al cerrar sesión, el teléfono vuelve al modo local,
   ya sin los datos de la hacienda.
@@ -174,6 +175,10 @@ y con un límite bajo (ver `DEPLOY.md`), así que **para que entre un empleado r
 | `e2e/roles.spec.ts` | En Chromium: base v3 real y un empleado sin señal |
 | `e2e/offline.spec.ts` y las demás | Lo que ya existía, que sigue pasando |
 | `supabase/pruebas_roles.sql` | Permisos en la base. Vitest no puede comprobarlos |
+| `tests/permisos.test.ts` | Eliminar, responder solicitudes, empleados e invitaciones |
+
+En la Fase 3 también se probó con dos navegadores (dueño y empleado) contra `schema.sql` en un PostgreSQL local, con los
+correos y las fotos simulados. Esa prueba no quedó en el repo porque necesita PostgreSQL instalado.
 
 **Lo que falta:** la app nunca se ha conectado a un Supabase real con este esquema.
 
@@ -203,13 +208,29 @@ Sin rediseño. Las pantallas solo cambiaron de dónde leen y qué se oculta al e
   `sync-indicator`, `ficha/status`, `export/excel-button`), `src/lib/export/` (`excel`, `milk-excel`)
 - **Pruebas:** las de la sección 4.2 y `tests/fake-cloud.ts`
 
-### Falta para usarlo con un empleado real
+### Fase 3: control de acceso por rol en la interfaz (hecha)
 
-La base ya lo permite, pero **no hay pantalla** para que el dueño cree el código de invitación, apruebe o rechace solicitudes
-y desactive empleados. Sin eso, un empleado no puede entrar. Conviene hacerlo en la Fase 3, antes de Búsqueda. Al leer
-`invitaciones_hacienda` hay que nombrar las columnas, porque `select *` falla a propósito por la huella.
+| Pantalla | `dueno` | `empleado` |
+|---|---|---|
+| Acceso (al abrir, si la nube está conectada y nadie ha entrado) | Entra con su correo. Si hay datos `Sin respaldo`, se le pregunta si los vincula | Entra con su correo y canjea su código |
+| Inicio | Resumen y bandeja de solicitudes: aprobar o rechazar con nota | Resumen |
+| Ganado | Baja (venta, muerte, salida) y **Eliminar definitivamente** | **Solicitar baja** con motivo, fecha, nota y foto, y la lista **Mis solicitudes de baja** |
+| Leche | Todo, y desde qué día rige el precio | Solo día, litros, foto y notas |
+| Respaldo | Empleados: crear y anular códigos, desactivar y activar | Su cuenta |
 
-### Fase 3: Búsqueda
+- **Nadie se registra como dueño.** Un correo sin hacienda no entra; la hacienda la crea quien administra Supabase.
+- **Seguir sin cuenta** deja usar la app como antes, para no bloquear a quien ya tenía datos en el teléfono.
+- **Responder una solicitud necesita señal.** Antes se sube lo pendiente, para que una edición atrasada no deshaga la baja.
+- **Aprobar un error de registro borra el animal** con su historial, después de confirmar.
+- **Empleado desactivado:** la app se le bloquea cuando su teléfono se conecta. Lo descargado sigue guardado en ese teléfono
+  hasta que cierre sesión.
+- Estos permisos guían a la persona. La protección real está en la base.
+
+Archivos nuevos: `src/components/cuenta/` (`access-gate`, `access-panel`, `empleados-panel`), `src/components/solicitud.tsx`,
+`src/components/home/solicitudes-bandeja.tsx`, `src/components/ficha/delete-animal.tsx`, `src/lib/db/borrar.ts`,
+`src/lib/sync/` (`empleados`, `resolver`) y `tests/permisos.test.ts`.
+
+### Pendiente: Búsqueda
 
 Hoy el mismo filtro está copiado en 4 sitios y distingue tildes: "nata" no encuentra "Ñata". La búsqueda por foto
 siempre muestra las 5 mejores, aunque el parecido sea bajo. Propuesta: un solo buscador que ignore tildes y un aviso
@@ -226,7 +247,7 @@ cuando ninguna foto se parezca lo suficiente.
 - `tests/visual.test.ts`
 - `e2e/offline.spec.ts`
 
-### Fase 4: Peso IA
+### Pendiente: Peso IA
 
 Dos fallos vistos en el código: la vara no acepta coma decimal (`100,5`) aunque la cinta sí, y un error del primer paso
 puede reaparecer en la foto de atrás. Propuesta: corregirlos y mostrar el último peso del animal junto al resultado.
@@ -237,7 +258,7 @@ La fórmula y el margen no cambian.
 - `tests/zoometry.test.ts`
 - `e2e/offline.spec.ts`
 
-### Fase 5: Ganado
+### Pendiente: Ganado
 
 Al tocar Vacas, Toros o Terneros en Inicio siempre se abre la lista completa. Propuesta: abrirla ya filtrada, mostrar
 el semáforo en las tarjetas, avisar si falla al editar y mostrar en la ficha quién registró al animal.
@@ -249,7 +270,7 @@ el semáforo en las tarjetas, avisar si falla al editar y mostrar en la ficha qu
 - `src/lib/sync/members.ts`
 - `e2e/offline.spec.ts`
 
-### Fase 6: Salud y cierre
+### Pendiente: Salud y cierre
 
 Al guardar en grupo, cada animal se guarda por separado. Si algo falla a la mitad, unos quedan registrados y otros no,
 y al repetir se duplican. Propuesta: guardar todo o nada, llenar Responsable con el nombre del usuario (editable) y
@@ -269,8 +290,7 @@ pedir primero qué se va a registrar antes de mostrar el resto. También se actu
 
 `vitest.config.mts`, `playwright.config.ts`, `package.json` y `AGENTS.md`. No hacen falta librerías nuevas.
 
-## 6. Por confirmar antes de la Fase 3
+## 6. Por confirmar antes de la Fase 4
 
-1. **Pantallas del dueño:** ¿entran en la Fase 3 la invitación, las solicitudes y desactivar empleados?
+1. **Contenido de la Fase 4:** la Fase 3 original (Búsqueda) se movió. ¿Sigue Búsqueda o prefieres otra de las pendientes?
 2. **Respaldo en archivo:** sigue sin hacerse. Se recomienda porque protege los datos `Sin respaldo`.
-3. **Fases 3 a 6:** ¿van estos ajustes o ya tienes otros definidos?

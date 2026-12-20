@@ -9,8 +9,10 @@ import { AppShell } from "@/components/app-shell";
 import { AlertsList } from "@/components/home/alerts-list";
 import { FarmCalendar, type CalendarEvent } from "@/components/home/calendar";
 import { PregnantCows } from "@/components/home/pregnant";
+import { SolicitudesBandeja } from "@/components/home/solicitudes-bandeja";
 import { VisualSearch } from "@/components/home/visual-search";
 import { Choice } from "@/components/ui/field";
+import { useRol } from "@/lib/auth/session";
 import { buildAlerts, worstLevelByAnimal, type AlertLevel } from "@/lib/alerts/alerts";
 import { daysBetween, todayISO } from "@/lib/dates/dates";
 import { getDB } from "@/lib/db/dexie";
@@ -24,6 +26,7 @@ type Orden = "nombre" | "jovenes" | "viejos" | "recientes";
 
 export default function Inicio() {
   const today = todayISO();
+  const dueno = useRol() === "dueno";
   const data = useLiveQuery(async () => {
     const db = getDB();
     const [animals, health, repro] = await Promise.all([
@@ -109,6 +112,8 @@ export default function Inicio() {
           ))}
         </div>
       </section>
+
+      {dueno && <SolicitudesBandeja />}
 
       <section aria-label="Buscar" className="flex flex-col gap-1.5">
         {/* Un solo campo: buscar por nombre, filtros y foto van juntos */}

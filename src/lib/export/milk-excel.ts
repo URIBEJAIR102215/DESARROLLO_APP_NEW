@@ -41,8 +41,7 @@ export function summarizeMonth(rows: MilkDay[]): MonthSummary {
   return { liters: cents(liters), money: cents(money), days: rows.length, withoutPrice };
 }
 
-/** conDinero = false: para un empleado, sin las columnas de precio ni total. */
-export function buildMilkSheets(records: MilkDay[], conDinero = true): Sheet[] {
+export function buildMilkSheets(records: MilkDay[]): Sheet[] {
   const byMonth = new Map<string, MilkDay[]>();
   for (const r of [...records].sort((a, b) => a.record_date.localeCompare(b.record_date))) {
     const ym = r.record_date.slice(0, 7);
@@ -57,7 +56,8 @@ export function buildMilkSheets(records: MilkDay[], conDinero = true): Sheet[] {
           Fecha: formatDateEC(r.record_date),
           Día: WEEKDAYS[parseLocalISODate(r.record_date).getDay()],
           Litros: r.liters,
-          ...(conDinero && { "Precio por litro (USD)": r.price_per_liter ?? null, "Total (USD)": milkTotal(r) }),
+          "Precio por litro (USD)": r.price_per_liter ?? null,
+          "Total (USD)": milkTotal(r),
           Foto: r.photo_url ? "Sí" : "No",
           Notas: r.notes ?? null,
         })),
@@ -65,12 +65,10 @@ export function buildMilkSheets(records: MilkDay[], conDinero = true): Sheet[] {
           Fecha: "TOTAL DEL MES",
           Día: `${s.days} ${s.days === 1 ? "día" : "días"}`,
           Litros: s.liters,
-          ...(conDinero && {
-            "Precio por litro (USD)": s.liters > 0 && s.withoutPrice === 0 ? cents(s.money / s.liters) : null,
-            "Total (USD)": s.money,
-          }),
+          "Precio por litro (USD)": s.liters > 0 && s.withoutPrice === 0 ? cents(s.money / s.liters) : null,
+          "Total (USD)": s.money,
           Foto: null,
-          Notas: conDinero && s.withoutPrice ? `${s.withoutPrice} ${s.withoutPrice === 1 ? "día" : "días"} sin precio` : null,
+          Notas: s.withoutPrice ? `${s.withoutPrice} ${s.withoutPrice === 1 ? "día" : "días"} sin precio` : null,
         },
       ],
     };

@@ -6,13 +6,16 @@ import { useMemo, useState } from "react";
 import { AnimalCard } from "@/components/animal-card";
 import { AppShell } from "@/components/app-shell";
 import { ExcelButton } from "@/components/export/excel-button";
+import { MisSolicitudes } from "@/components/solicitud";
 import { ButtonLink } from "@/components/ui/button";
 import { Choice, searchClass } from "@/components/ui/field";
+import { useRol } from "@/lib/auth/session";
 import { getDB } from "@/lib/db/dexie";
 
 type Filtro = "activos" | "bajas" | "todos";
 
 export default function GanadoPage() {
+  const empleado = useRol() === "empleado";
   const [q, setQ] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("activos");
   const animals = useLiveQuery(() => getDB().animals.orderBy("name").toArray(), [], null);
@@ -80,6 +83,8 @@ export default function GanadoPage() {
           ))}
         </ul>
       )}
+
+      {empleado && <MisSolicitudes />}
 
       {animals && animals.length > 0 && <ExcelButton />}
     </AppShell>

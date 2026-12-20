@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { formatDateEC, todayISO } from "@/lib/dates/dates";
 import { useRol } from "@/lib/auth/session";
-import { lastMilkPrice, listMilk, milkForDate, milkTotal, parseDecimal, saveMilk, type MilkDay } from "@/lib/db/milk";
+import { lastMilkPrice, listMilk, vigenteDesde, milkForDate, milkTotal, parseDecimal, saveMilk, type MilkDay } from "@/lib/db/milk";
 import { downloadExcel } from "@/lib/export/excel";
 import { buildMilkSheets, milkFileName, monthLabel, summarizeMonth } from "@/lib/export/milk-excel";
 import type { ProcessedPhoto } from "@/lib/images/compress";
@@ -34,6 +34,7 @@ export default function LechePage() {
   const lastPrice = useLiveQuery(() => lastMilkPrice(), [dueno], null);
 
   const [date, setDate] = useState(today);
+  const desde = useLiveQuery(() => vigenteDesde(date), [dueno, date], null);
   const [liters, setLiters] = useState("");
   const [price, setPrice] = useState("");
   const [priceTouched, setPriceTouched] = useState(false);
@@ -111,7 +112,7 @@ export default function LechePage() {
     setExcelMsg(null);
     try {
       if (all.length === 0) return setExcelMsg("Todavía no hay leche registrada.");
-      await downloadExcel(buildMilkSheets(all, dueno), milkFileName(today));
+      await downloadExcel(buildMilkSheets(all), milkFileName(today));
       setExcelMsg("Listo. Revisa tus descargas: una hoja por mes.");
     } catch (e) {
       setExcelMsg(e instanceof Error ? `No se pudo crear el Excel: ${e.message}` : "No se pudo crear el Excel");
@@ -148,7 +149,7 @@ export default function LechePage() {
           <input id="litros" inputMode="decimal" value={liters} onChange={(e) => setLiters(e.target.value)} className={`${inputClass} text-2xl font-bold`} autoComplete="off" />
         </Field>
         {dueno && (
-          <Field label="Precio por litro (USD)" htmlFor="precio" hint="Se llena solo con el último precio. Cámbialo cuando cambie.">
+          <Field label="Precio por litro (USD)" htmlFor="precio" hint={`Se llena solo con el último precio. Cámbialo cuando cambie.${desde ? ` El de este día rige desde el ${formatDateEC(desde)}.` : ""}`}>
             <input
               id="precio"
               inputMode="decimal"
@@ -182,71 +183,68 @@ export default function LechePage() {
         </Button>
       </section>
 
-      <section aria-labelledby="mes" className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} aria-label="Mes anterior" className="boton-redondo">
-            <ChevronLeft aria-hidden className="size-6" strokeWidth={2.25} />
-          </button>
-          <h2 id="mes" className="text-lg font-bold">
-            {monthLabel(month)}
-          </h2>
-          <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} aria-label="Mes siguiente" className="boton-redondo">
-            <ChevronRight aria-hidden className="size-6" strokeWidth={2.25} />
-          </button>
-        </div>
-        <div className={`grid ${dueno ? "grid-cols-3" : "grid-cols-2"} divide-x divide-linea tarjeta py-3`} aria-label="Resumen del mes">
-          <div className="min-w-0 px-3">
-            <p className="truncate text-xl font-bold leading-tight tabular-nums">{num(summary.liters)}</p>
-            <p className="text-sm font-medium text-tenue">Litros</p>
+      {/* El empleado solo registra: sin resumen del mes ni Excel */}
+      {dueno && (
+        <section aria-labelledby="mes" className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} aria-label="Mes anterior" className="boton-redondo">
+              <ChevronLeft aria-hidden className="size-6" strokeWidth={2.25} />
+            </button>
+            <h2 id="mes" className="text-lg font-bold">
+              {monthLabel(month)}
+            </h2>
+            <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} aria-label="Mes siguiente" className="boton-redondo">
+              <ChevronRight aria-hidden className="size-6" strokeWidth={2.25} />
+            </button>
           </div>
-          {dueno && (
+          <div className="grid grid-cols-3 divide-x divide-linea tarjeta py-3" aria-label="Resumen del mes">
+            <div className="min-w-0 px-3">
+              <p className="truncate text-xl font-bold leading-tight tabular-nums">{num(summary.liters)}</p>
+              <p className="text-sm font-medium text-tenue">Litros</p>
+            </div>
             <div className="min-w-0 px-3">
               <p className="truncate text-xl font-bold leading-tight tabular-nums">{usd(summary.money)}</p>
               <p className="text-sm font-medium text-tenue">Dinero</p>
             </div>
-          )}
-          <div className="min-w-0 px-3">
-            <p className="truncate text-xl font-bold leading-tight tabular-nums">{summary.days}</p>
-            <p className="text-sm font-medium text-tenue">Días</p>
+            <div className="min-w-0 px-3">
+              <p className="truncate text-xl font-bold leading-tight tabular-nums">{summary.days}</p>
+              <p className="text-sm font-medium text-tenue">Días</p>
+            </div>
           </div>
-        </div>
-        {monthRows.length === 0 ? (
-          <p className="tarjeta px-4 py-3 text-base">Sin registros este mes.</p>
-        ) : (
-          <ul className="divide-y divide-linea tarjeta px-4" aria-label="Días del mes">
-            {monthRows.map((r) => {
-              const t = milkTotal(r);
-              return (
-                <li key={r.id}>
-                  <button type="button" onClick={() => void loadDay(r.record_date)} className="flex min-h-14 w-full items-center justify-between gap-2 py-2 text-left">
-                    <span className="text-base font-semibold tabular-nums">
-                      {formatDateEC(r.record_date)}
-                      {r.photo_url && <Camera aria-label="con foto" className="ml-2 inline size-5 text-pasto-700" />}
-                    </span>
-                    <span className="text-right text-sm tabular-nums text-tenue">
-                      <strong className="text-base text-tinta">{num(r.liters)} L</strong>
-                      {dueno && (
-                        <>
-                          <br />
-                          {t != null ? `${usd(r.price_per_liter!)} c/u = ${usd(t)}` : "sin precio"}
-                        </>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <Button variant="secundario" className="w-full" Icon={FileSpreadsheet} onClick={() => void excel()}>
-          Descargar Excel de leche
-        </Button>
-        {excelMsg && (
-          <p role="status" className="text-base">
-            {excelMsg}
-          </p>
-        )}
-      </section>
+          {monthRows.length === 0 ? (
+            <p className="tarjeta px-4 py-3 text-base">Sin registros este mes.</p>
+          ) : (
+            <ul className="divide-y divide-linea tarjeta px-4" aria-label="Días del mes">
+              {monthRows.map((r) => {
+                const t = milkTotal(r);
+                return (
+                  <li key={r.id}>
+                    <button type="button" onClick={() => void loadDay(r.record_date)} className="flex min-h-14 w-full items-center justify-between gap-2 py-2 text-left">
+                      <span className="text-base font-semibold tabular-nums">
+                        {formatDateEC(r.record_date)}
+                        {r.photo_url && <Camera aria-label="con foto" className="ml-2 inline size-5 text-pasto-700" />}
+                      </span>
+                      <span className="text-right text-sm tabular-nums text-tenue">
+                        <strong className="text-base text-tinta">{num(r.liters)} L</strong>
+                        <br />
+                        {t != null ? `${usd(r.price_per_liter!)} c/u = ${usd(t)}` : "sin precio"}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Button variant="secundario" className="w-full" Icon={FileSpreadsheet} onClick={() => void excel()}>
+            Descargar Excel de leche
+          </Button>
+          {excelMsg && (
+            <p role="status" className="text-base">
+              {excelMsg}
+            </p>
+          )}
+        </section>
+      )}
     </AppShell>
   );
 }

@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { AnimalPhoto } from "@/components/animal-photo";
 import { AppShell } from "@/components/app-shell";
 import { ExcelButton } from "@/components/export/excel-button";
+import { DeleteAnimal } from "@/components/ficha/delete-animal";
 import { EditAnimal } from "@/components/ficha/edit";
 import { ExpensesSection } from "@/components/ficha/expenses";
 import { HealthSection } from "@/components/ficha/health";
@@ -104,6 +105,7 @@ function Ficha() {
       {dueno && <ExpensesSection animalId={animal.id} />}
       {female && <ReproductionSection animalId={animal.id} />}
       <ExcelButton animalId={animal.id} animalName={animal.name} />
+      {dueno && <DeleteAnimal animal={animal} />}
     </AppShell>
   );
 }

@@ -65,10 +65,10 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
       select private.crear_hacienda('correo-del-dueno@ejemplo.com', 'Hacienda La Esperanza');
       ```
 
-   3. En la app recarga Respaldo y toca *Continuar*. Si el teléfono ya tenía datos, pregunta si los vincula a la finca.
+   3. En la app toca *Comprobar*. Si el teléfono ya tenía datos, pregunta si los vincula a la finca.
 
-   Los empleados entrarán con un código de un solo uso que crea el dueño. La base ya lo permite, pero **todavía falta la
-   pantalla para invitar**: ver `docs/PLAN_ROLES_Y_MEJORAS.md`.
+   Los empleados entran con un código de un solo uso: el dueño lo crea en *Respaldo > Empleados > Invitar empleado* y vence
+   en 7 días.
 
 **Prueba local con la nube:** copia `.env.example` a `.env.local`, pega las dos llaves y corre
 `npm run build && npm start`. En **Respaldo** entra con tu correo (uno del equipo del proyecto), escribe el código

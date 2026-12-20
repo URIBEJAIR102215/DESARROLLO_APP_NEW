@@ -81,6 +81,11 @@ export async function milkForDate(date: ISODate, db: GanaderiaDB = getDB()): Pro
   return r && aDia(r, precios);
 }
 
+/** Desde qué día rige el precio de una fecha (null si no hay precio). */
+export async function vigenteDesde(date: ISODate, db: GanaderiaDB = getDB()): Promise<ISODate | null> {
+  return date ? (precioVigente(await leerPrecios(db), date)?.vigente_desde ?? null) : null;
+}
+
 /** Último precio usado. */
 export async function lastMilkPrice(db: GanaderiaDB = getDB()): Promise<number | null> {
   return (await leerPrecios(db)).at(-1)?.precio_litro ?? null;

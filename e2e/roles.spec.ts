@@ -74,7 +74,8 @@ test("empleado: registra leche y pide una baja sin señal, sin ver dinero", asyn
   await expect(page.locator("#precio")).toHaveCount(0);
   await page.getByRole("button", { name: "Guardar leche" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText("12 litros");
-  await expect(page.locator("main")).not.toContainText(/\$|precio|Dinero/i);
+  await expect(page.locator("main")).not.toContainText(/\$|precio|Dinero|Excel|Diciembre/i);
+  await expect(page.getByRole("button", { name: "Mes anterior" })).toHaveCount(0);
 
   await page.goto("/ganado/nuevo?modo=inventario");
   await page.locator("input[type=file]").nth(1).setInputFiles(path.join(__dirname, "fixtures", "luna.jpg"));
@@ -85,11 +86,26 @@ test("empleado: registra leche y pide una baja sin señal, sin ver dinero", asyn
   await page.waitForURL(/ficha/);
   await expect(page.getByText("Gastos")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Murió" }).click();
+  await expect(page.getByText("Eliminar definitivamente")).toHaveCount(0);
+  await page.getByRole("button", { name: "Solicitar baja" }).click();
+  await page.getByRole("radio", { name: "Murió" }).click();
+  await page.locator("dialog[open] input[type=file]").nth(1).setInputFiles(path.join(__dirname, "fixtures", "luna.jpg"));
+  await expect(page.locator('dialog[open] img[alt="Foto elegida"]')).toBeVisible();
   await page.getByRole("button", { name: "Enviar solicitud" }).click();
   await expect(page.locator("main")).toContainText("Pendiente de subir");
   await page.reload(); // sigue ahí, y el rol también, sin señal
   await expect(page.locator("main")).toContainText("Pendiente de subir");
+  await page.goto("/ganado");
+  await expect(page.getByRole("heading", { name: "Mis solicitudes de baja" })).toBeVisible();
+});
+
+test("dueño: elimina un registro duplicado después de confirmar", async ({ page }) => {
+  await sembrarV3(page);
+  await page.goto("/ganado/ficha?id=a1");
+  await page.getByRole("button", { name: "Eliminar definitivamente" }).click();
+  await page.getByRole("button", { name: "Sí, eliminar para siempre" }).click();
+  await page.waitForURL(/ganado$/);
+  await expect(page.getByText("Todavía no hay animales")).toBeVisible();
 });
 
 test("el selector de rol no existe en la app publicada", async ({ page }) => {

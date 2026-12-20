@@ -3,6 +3,7 @@
  * vez pide solo lo nuevo. Nunca pisa algo que este teléfono no ha subido.
  */
 import type { Rol } from "@/lib/auth/session";
+import { quitar, quitarAnimal } from "@/lib/db/borrar";
 import type { GanaderiaDB } from "@/lib/db/dexie";
 import { enqueue } from "@/lib/db/repository";
 import {
@@ -56,13 +57,6 @@ export const masNueva = (a: Fila, b: Fila) => Date.parse(String(a.updated_at)) >
 
 const enCola = (db: GanaderiaDB, tabla: string, id: string) => db.sync_queue.where("[table+record_id]").equals([tabla, id]);
 
-/** Quita una fila del teléfono con lo que tenía pendiente y sus fotos. */
-async function quitar(db: GanaderiaDB, tabla: string, id: string) {
-  await db.table(tabla).delete(id);
-  await enCola(db, tabla, id).delete();
-  await db.photos.where("record_id").equals(id).delete();
-}
-
 async function aplicarFila(db: GanaderiaDB, tabla: string, fila: Fila) {
   const id = String(fila[columnasDe(tabla).id]);
   if (tabla === "solicitudes_baja") {
@@ -95,12 +89,7 @@ async function aplicarBorrado(db: GanaderiaDB, fila: Fila) {
   const tabla = String(fila.tabla);
   const id = String(fila.registro_id);
   if (!(SYNCED_TABLES as string[]).includes(tabla)) return;
-  await quitar(db, tabla, id);
-  if (tabla === "health_records") await db.costos_salud.delete(id);
-  if (tabla === "animals") {
-    for (const hija of ["weight_records", "health_records", "reproductive_events", "expenses"])
-      for (const h of await db.table(hija).where("animal_id").equals(id).primaryKeys()) await quitar(db, hija, String(h));
-  }
+  await (tabla === "animals" ? quitarAnimal(db, id) : quitar(db, tabla, id));
 }
 
 async function bajarTabla(db: GanaderiaDB, backend: SyncBackend, tabla: string) {

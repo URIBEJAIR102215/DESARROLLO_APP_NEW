@@ -3,6 +3,7 @@
 import { ArrowLeft, CloudUpload } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
+import { EmpleadosPanel } from "@/components/cuenta/empleados-panel";
 import { SessionPanel } from "@/components/cuenta/session-panel";
 import { SyncPanel } from "@/components/sync-panel";
 import { useSync } from "@/components/sync-provider";
@@ -38,6 +39,7 @@ export default function CuentaPage() {
       </section>
 
       <SyncPanel />
+      {cuenta?.rol === "dueno" && <EmpleadosPanel />}
       <SessionPanel />
     </AppShell>
   );

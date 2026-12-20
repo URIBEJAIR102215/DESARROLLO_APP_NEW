@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
+import { AccessGate } from "@/components/cuenta/access-gate";
 import { PwaProvider } from "@/components/pwa-provider";
 import { SyncProvider } from "@/components/sync-provider";
 import "./globals.css";
@@ -33,7 +34,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="es" className={`${figtree.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <PwaProvider>
-          <SyncProvider>{children}</SyncProvider>
+          <SyncProvider>
+            <AccessGate>{children}</AccessGate>
+          </SyncProvider>
         </PwaProvider>
       </body>
     </html>

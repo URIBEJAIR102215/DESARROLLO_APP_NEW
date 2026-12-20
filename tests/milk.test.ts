@@ -68,9 +68,6 @@ describe("leche diaria", () => {
     expect(sheets[0].rows[0]).toMatchObject({ Fecha: "14/12/2026", Día: "lunes", Litros: 15, "Total (USD)": 6.75 });
     expect(sheets[0].rows.at(-1)).toMatchObject({ Fecha: "TOTAL DEL MES", Litros: 25, "Total (USD)": 11.25, "Precio por litro (USD)": 0.45 });
     expect(monthLabel("2027-09")).toBe("Septiembre 2027");
-    // Para un empleado, sin precio ni total
-    const sinDinero = JSON.stringify(buildMilkSheets([row("1", "2026-12-14", 15, 0.45), row("2", "2026-12-15", 10, null)], false));
-    expect(sinDinero).not.toMatch(/USD|precio/i);
   });
 });
 

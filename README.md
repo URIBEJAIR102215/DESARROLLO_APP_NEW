@@ -81,12 +81,14 @@ tests/                       Pruebas con Vitest
 
 > El peso por fotos es una **estimación** (fórmula de Schaeffer). Para vender por peso, usa báscula.
 
-## Cómo probar los roles (Fase 2 de `docs/PLAN_ROLES_Y_MEJORAS.md`)
+## Cómo probar los roles (Fases 2 y 3 de `docs/PLAN_ROLES_Y_MEJORAS.md`)
 
 1. Sin `.env.local`, corre `npm run dev`, toca el indicador de arriba y en **Probar como** elige **Empleado**.
-2. En **Leche** no aparecen el precio ni el dinero, y en una ficha no aparecen los gastos.
-3. En la ficha, toca **Murió** y envía la solicitud: queda en "Pendiente de subir" y el animal sigue activo.
-4. Vuelve a **Dueño**: el dinero sigue ahí. El selector no existe en la app publicada.
+2. En **Leche** solo quedan día, litros, foto y notas, y en una ficha no aparecen los gastos.
+3. En la ficha, toca **Solicitar baja**: queda en "Pendiente de subir" y el animal sigue activo.
+4. Vuelve a **Dueño**: en **Inicio** está la solicitud para aprobarla o rechazarla, y el dinero sigue en Leche.
+5. Con Supabase conectado (`DEPLOY.md`), la app abre en la pantalla de acceso y el dueño invita en **Respaldo > Empleados**.
+   El selector no existe en la app publicada.
 
 ## Comandos
 

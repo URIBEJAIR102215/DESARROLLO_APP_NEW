@@ -179,6 +179,8 @@ export interface SolicitudBaja extends SyncedRow {
   /** Lo decide el servidor; aquí siempre nace "pendiente" */
   estado: "pendiente" | "aprobada" | "rechazada";
   nota_dueno?: string | null;
+  /** Quién la pidió (lo llena el servidor) */
+  creada_por?: string | null;
   resuelta_at?: ISODateTime | null;
 }
 
