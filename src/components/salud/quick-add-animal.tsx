@@ -66,8 +66,8 @@ export function QuickAddAnimal({
           { value: "ternero", label: "Ternero" },
         ]}
       />
-      <p className="text-base text-tinta/75">Los demás datos (fecha, madre) se completan luego en su ficha.</p>
-      {error && <p className="text-lg font-bold text-alerta-700">{error}</p>}
+      <p className="text-base text-tenue">Los demás datos (fecha, madre) se completan luego en su ficha.</p>
+      {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
       <Button onClick={save} disabled={saving}>
         {saving ? "Guardando…" : "Guardar y elegir"}
       </Button>

@@ -13,10 +13,10 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border-2 border-pasto-900/20 bg-white p-4">
+    <section className="flex flex-col gap-3 tarjeta p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-xl font-bold">
-          <Icon aria-hidden className="size-6 text-pasto-700" strokeWidth={2.5} />
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <Icon aria-hidden className="size-5.5 text-pasto-500" strokeWidth={2.25} />
           {title}
         </h2>
         {action}
@@ -32,7 +32,7 @@ export function SectionButton({ onClick, children, Icon }: { onClick: () => void
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex min-h-12 items-center gap-1.5 rounded-xl bg-pasto-100 px-3 text-base font-bold text-pasto-900 active:scale-[0.97]"
+      className="inline-flex min-h-12 items-center gap-1.5 rounded-xl bg-pasto-100 px-3.5 text-sm font-semibold text-pasto-900 active:scale-[0.97]"
     >
       {Icon && <Icon aria-hidden className="size-5" strokeWidth={2.75} />}
       {children}
@@ -41,5 +41,5 @@ export function SectionButton({ onClick, children, Icon }: { onClick: () => void
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="text-base text-tinta/75">{children}</p>;
+  return <p className="text-sm text-tenue">{children}</p>;
 }

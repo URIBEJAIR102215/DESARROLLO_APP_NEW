@@ -128,21 +128,28 @@ function PesoIA() {
   }
 
   const back = (to: Step) => (
-    <button type="button" onClick={() => setStep(to)} aria-label="Atrás" className="grid size-12 shrink-0 place-items-center rounded-full bg-white">
-      <ArrowLeft aria-hidden className="size-7" strokeWidth={2.5} />
+    <button type="button" onClick={() => setStep(to)} aria-label="Atrás" className="boton-redondo">
+      <ArrowLeft aria-hidden className="size-6" strokeWidth={2.25} />
     </button>
   );
 
   const progress = (n: number) => (
-    <p className="text-lg font-bold text-pasto-700">
-      Paso {n} de 3{animal ? `, ${animal.name}` : ""}
-    </p>
+    <div className="flex flex-col gap-2">
+      <div aria-hidden className="grid grid-cols-3 gap-1.5">
+        {[1, 2, 3].map((i) => (
+          <span key={i} className={`h-1.5 rounded-full ${i <= n ? "bg-pasto-500" : "bg-linea"}`} />
+        ))}
+      </div>
+      <p className="text-base font-semibold text-pasto-700">
+        Paso {n} de 3{animal ? `, ${animal.name}` : ""}
+      </p>
+    </div>
   );
 
   if (step === "animal") {
     return (
       <AppShell title="Peso IA">
-        <p className="text-lg">¿A qué animal vas a pesar?</p>
+        <p className="text-base">¿A qué animal vas a pesar?</p>
         <SelectAnimals
           animals={animals}
           multiple={false}
@@ -184,8 +191,8 @@ function PesoIA() {
         />
         {mode === "fotos" ? (
           <>
-            <div className="flex gap-3 rounded-2xl bg-white p-4 text-lg">
-              <Ruler aria-hidden className="size-10 shrink-0 text-sol-700" />
+            <div className="flex gap-3 tarjeta p-4 text-base">
+              <Ruler aria-hidden className="size-7 shrink-0 text-sol-700" />
               <div>
                 <p className="font-bold">Pon una vara de medida conocida junto al animal</p>
                 <p>
@@ -203,7 +210,7 @@ function PesoIA() {
           </>
         ) : (
           <>
-            <p className="text-lg">Si tienes cinta métrica, es lo más preciso que hay sin báscula.</p>
+            <p className="text-base">Si tienes cinta métrica, es lo más preciso que hay sin báscula.</p>
             <Field label="Perímetro del pecho (cm)" htmlFor="pt" hint="La vuelta completa justo detrás de las patas delanteras.">
               <input id="pt" inputMode="decimal" value={girth} onChange={(e) => setGirth(e.target.value)} className={inputClass} />
             </Field>
@@ -213,7 +220,7 @@ function PesoIA() {
             <Button onClick={calcTape}>Calcular peso</Button>
           </>
         )}
-        {error && <p className="text-lg font-bold text-alerta-700">{error}</p>}
+        {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
       </AppShell>
     );
   }
@@ -222,9 +229,9 @@ function PesoIA() {
     return (
       <AppShell title="Peso IA" action={back("referencia")}>
         {progress(2)}
-        <p className="text-lg font-bold">Foto de lado</p>
+        <p className="text-base font-semibold">Foto de lado</p>
         <LiveCamera view="lateral" value={side} onChange={(p) => { setSide(p); setSideMarks(null); }} />
-        <p className="text-lg font-bold">Foto de atrás</p>
+        <p className="text-base font-semibold">Foto de atrás</p>
         <LiveCamera view="trasera" value={rear} onChange={(p) => { setRear(p); setRearMarks(null); }} />
         <Button disabled={!side || !rear} onClick={() => setStep("lateral")}>
           Siguiente: marcar medidas
@@ -250,7 +257,7 @@ function PesoIA() {
       <AppShell title="Peso IA" action={back("lateral")}>
         {progress(3)}
         <MarkPoints key={rear.originalSize} blob={rear.blob} specs={REAR_SPECS} onChange={onRear} />
-        {error && <p className="text-lg font-bold text-alerta-700">{error}</p>}
+        {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
         <Button disabled={!rearMarks} onClick={calcPhotos} Icon={Scale}>
           Calcular peso
         </Button>
@@ -262,18 +269,18 @@ function PesoIA() {
   return (
     <AppShell title="Peso IA" action={!saved ? back(mode === "fotos" ? "trasera" : "referencia") : undefined}>
       {saved && estimate && (
-        <div role="alert" className="flex items-start gap-3 rounded-3xl border-2 border-pasto-900 bg-pasto-100 p-4 text-pasto-900">
+        <div role="alert" className="flex items-start gap-3 rounded-2xl bg-pasto-100 p-4 text-pasto-900">
           <CircleCheck aria-hidden className="mt-0.5 size-8 shrink-0" strokeWidth={2.5} />
-          <p className="text-xl">
+          <p className="text-base">
             <strong>Guardado.</strong> {animal?.name} pesa aprox. <strong>{formatWeight(estimate.weightKg)}</strong> (± {formatWeight(estimate.marginKg)}).
           </p>
         </div>
       )}
       {estimate && (
-        <section className="flex flex-col gap-2 rounded-3xl border-2 border-pasto-900 bg-white p-5" aria-live="polite">
-          <p className="text-lg">Peso estimado de {animal?.name}</p>
-          <p className="text-4xl font-bold tabular-nums">{formatWeight(estimate.weightKg)}</p>
-          <p className="text-xl font-bold text-tierra-700">
+        <section className="flex flex-col gap-2 tarjeta p-5" aria-live="polite">
+          <p className="text-base">Peso estimado de {animal?.name}</p>
+          <p className="text-2xl font-extrabold leading-tight tabular-nums">{formatWeight(estimate.weightKg)}</p>
+          <p className="text-base font-semibold text-tierra-700">
             ± {formatWeight(estimate.marginKg)} (± {estimate.marginPct} %)
           </p>
           <p className="text-base">
@@ -294,7 +301,7 @@ function PesoIA() {
               Ajustado: <strong>{formatWeight(Math.round(estimate.weightKg * calib.factor * 10) / 10)}</strong>
             </p>
           )}
-          <p className="mt-2 text-base text-tinta/75">
+          <p className="mt-2 text-sm text-tenue">
             Es una estimación con la fórmula de Schaeffer. Para vender por peso, usa una báscula.
           </p>
         </section>
@@ -306,21 +313,21 @@ function PesoIA() {
         </>
       ) : (
         <>
-          {error && <p className="text-lg font-bold text-alerta-700">{error}</p>}
+          {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
           <Button Icon={Save} onClick={save} disabled={saving}>{saving ? "Guardando…" : "Guardar estimación"}</Button>
         </>
       )}
 
       {animal && (
         <>
-          <section className="flex flex-col gap-2 rounded-2xl bg-white p-4">
-            <h2 className="text-xl font-bold">Evolución del peso</h2>
+          <section className="flex flex-col gap-2 tarjeta p-4">
+            <h2 className="text-lg font-bold">Evolución del peso</h2>
             <WeightChart records={records} />
           </section>
           <WeightsSection animalId={animal.id} chart={false} />
         </>
       )}
-      <Link href="/peso" onClick={() => { restart(); setStep("animal"); }} className="text-center text-lg font-bold text-pasto-700 underline">
+      <Link href="/peso" onClick={() => { restart(); setStep("animal"); }} className="inline-flex min-h-12 items-center justify-center text-base font-semibold text-pasto-700">
         Pesar otro animal
       </Link>
     </AppShell>

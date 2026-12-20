@@ -52,22 +52,22 @@ export function ExpensesSection({ animalId }: { animalId: string }) {
 
   return (
     <Section title="Gastos" Icon={Wallet} action={<SectionButton Icon={Plus} onClick={() => setOpen(true)}>Gasto</SectionButton>}>
-      <p className="text-lg">
+      <p className="text-sm text-tenue">
         Total: <strong className="text-2xl tabular-nums">{money.format(total)}</strong>
       </p>
       {rows.length === 0 ? (
         <Empty>Sin gastos registrados.</Empty>
       ) : (
-        <ul className="divide-y-2 divide-pasto-900/10">
+        <ul className="divide-y divide-linea">
           {rows.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-2 py-2">
               <div className="min-w-0">
-                <p className="text-lg font-bold">{LABEL[e.category]}</p>
-                {e.notes && <p className="truncate text-base text-tinta/75">{e.notes}</p>}
+                <p className="text-base font-semibold">{LABEL[e.category]}</p>
+                {e.notes && <p className="truncate text-sm text-tenue">{e.notes}</p>}
               </div>
               <div className="text-right">
-                <p className="text-lg font-bold tabular-nums">{money.format(Number(e.amount))}</p>
-                <p className="text-base">{formatDateEC(e.expense_date)}</p>
+                <p className="text-base font-semibold tabular-nums">{money.format(Number(e.amount))}</p>
+                <p className="text-sm text-tenue">{formatDateEC(e.expense_date)}</p>
               </div>
             </li>
           ))}
@@ -93,7 +93,7 @@ export function ExpensesSection({ animalId }: { animalId: string }) {
         <Field label="Detalle (opcional)" htmlFor="dgasto">
           <input id="dgasto" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
         </Field>
-        {error && <p className="text-lg font-bold text-alerta-700">{error}</p>}
+        {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
         <Button onClick={save}>Guardar gasto</Button>
       </Sheet>
     </Section>

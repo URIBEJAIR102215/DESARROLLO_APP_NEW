@@ -37,12 +37,12 @@ export default function CuentaPage() {
     <AppShell
       title="Respaldo"
       action={
-        <Link href="/" aria-label="Volver" className="grid size-12 shrink-0 place-items-center rounded-full bg-white">
-          <ArrowLeft aria-hidden className="size-7" strokeWidth={2.5} />
+        <Link href="/" aria-label="Volver" className="boton-redondo">
+          <ArrowLeft aria-hidden className="size-6" strokeWidth={2.25} />
         </Link>
       }
     >
-      <section className="flex flex-col gap-2 rounded-2xl bg-white p-4 text-lg">
+      <section className="flex flex-col gap-2 tarjeta p-4 text-base">
         <p>
           Señal: <strong>{online ? "con internet" : "sin internet"}</strong>
         </p>
@@ -59,13 +59,13 @@ export default function CuentaPage() {
       <SyncPanel />
 
       {!isSupabaseConfigured() ? (
-        <p className="rounded-2xl bg-sol-100 p-4 text-lg">
+        <p className="rounded-2xl bg-sol-100 p-4 text-base">
           La nube todavía no está conectada (faltan las llaves de Supabase en <code>.env.local</code>). Todo se guarda
           en este teléfono sin problema.
         </p>
       ) : !ready ? null : sessionEmail ? (
-        <section className="flex flex-col gap-3 rounded-2xl bg-white p-4">
-          <p className="text-lg">
+        <section className="flex flex-col gap-3 tarjeta p-4">
+          <p className="text-base">
             Respaldando como <strong>{sessionEmail}</strong>
           </p>
           <Button variant="secundario" Icon={LogOut} onClick={() => run(signOut)}>
@@ -73,8 +73,8 @@ export default function CuentaPage() {
           </Button>
         </section>
       ) : (
-        <section className="flex flex-col gap-3 rounded-2xl bg-white p-4">
-          <p className="text-lg">Entra con tu correo para guardar una copia en la nube. Te llega un código de 6 números.</p>
+        <section className="flex flex-col gap-3 tarjeta p-4">
+          <p className="text-base">Entra con tu correo para guardar una copia en la nube. Te llega un código de 6 números.</p>
           {step === "correo" ? (
             <>
               <Field label="Correo" htmlFor="correo">
@@ -109,7 +109,7 @@ export default function CuentaPage() {
               </Button>
             </>
           )}
-          {msg && <p className="text-lg font-bold text-alerta-700">{msg}</p>}
+          {msg && <p className="text-base font-semibold text-alerta-700">{msg}</p>}
         </section>
       )}
     </AppShell>

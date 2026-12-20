@@ -27,7 +27,7 @@ export function HealthSection({ animalId }: { animalId: string }) {
       action={
         <Link
           href={`/salud?animal=${animalId}`}
-          className="inline-flex min-h-12 items-center gap-1.5 rounded-xl bg-pasto-100 px-3 text-base font-bold text-pasto-900 active:scale-[0.97]"
+          className="inline-flex min-h-12 items-center gap-1.5 rounded-xl bg-pasto-100 px-3.5 text-sm font-semibold text-pasto-900 active:scale-[0.97]"
         >
           <Plus aria-hidden className="size-5" strokeWidth={2.75} />
           Registrar
@@ -35,10 +35,10 @@ export function HealthSection({ animalId }: { animalId: string }) {
       }
     >
       {withdrawals.map(({ record, milkUntil, meatUntil }) => (
-        <div key={record.id} role="alert" className="flex gap-3 rounded-xl border-2 border-alerta-700 bg-alerta-100 p-3 text-alerta-900">
+        <div key={record.id} role="alert" className="flex gap-3 rounded-xl bg-alerta-100 p-3 text-alerta-900">
           <TriangleAlert aria-hidden className="size-7 shrink-0" strokeWidth={2.5} />
           <div className="text-base">
-            <p className="text-lg font-bold">Retiro activo: {record.product_name}</p>
+            <p className="text-base font-semibold">Retiro activo: {record.product_name}</p>
             {milkUntil && (
               <p className="flex items-center gap-1">
                 <Milk aria-hidden className="size-5" /> No usar la leche hasta el {formatDateEC(milkUntil)}
@@ -51,19 +51,19 @@ export function HealthSection({ animalId }: { animalId: string }) {
       {rows.length === 0 ? (
         <Empty>Sin registros de salud.</Empty>
       ) : (
-        <ul className="divide-y-2 divide-pasto-900/10">
+        <ul className="divide-y divide-linea">
           {rows.map((h) => (
             <li key={h.id} className="flex items-start justify-between gap-2 py-2">
               <div className="min-w-0">
-                <p className="text-lg font-bold">{HEALTH_LABELS[h.category]}</p>
-                <p className="text-base">{h.product_name}{h.batch_lot ? `, lote ${h.batch_lot}` : ""}</p>
+                <p className="text-base font-semibold">{HEALTH_LABELS[h.category]}</p>
+                <p className="text-sm text-tenue">{h.product_name}{h.batch_lot ? `, lote ${h.batch_lot}` : ""}</p>
                 {h.next_due_date && !h.completed_at && (
-                  <p className={`text-base font-bold ${LEVEL_TEXT[classifyDue(h.next_due_date, today)]}`}>
+                  <p className={`text-sm font-semibold ${LEVEL_TEXT[classifyDue(h.next_due_date, today)]}`}>
                     Próximo: {formatDateEC(h.next_due_date)}
                   </p>
                 )}
               </div>
-              <p className="shrink-0 text-base">{formatDateEC(h.event_date)}</p>
+              <p className="shrink-0 text-sm tabular-nums text-tenue">{formatDateEC(h.event_date)}</p>
             </li>
           ))}
         </ul>

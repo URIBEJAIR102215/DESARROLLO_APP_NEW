@@ -74,8 +74,8 @@ function NuevoAnimal() {
     <AppShell
       title={nacimiento ? "Nuevo nacimiento" : "Inventario inicial"}
       action={
-        <Link href="/ganado" aria-label="Volver" className="grid size-12 shrink-0 place-items-center rounded-full bg-white">
-          <ArrowLeft aria-hidden className="size-7" strokeWidth={2.5} />
+        <Link href="/ganado" aria-label="Volver" className="boton-redondo">
+          <ArrowLeft aria-hidden className="size-6" strokeWidth={2.25} />
         </Link>
       }
     >
@@ -145,7 +145,7 @@ function NuevoAnimal() {
       </Field>
 
       {error && (
-        <p role="alert" className="rounded-2xl bg-alerta-100 p-3 text-lg font-bold text-alerta-900">
+        <p role="alert" className="rounded-xl bg-alerta-100 px-4 py-3 text-base font-semibold text-alerta-900">
           {error}
         </p>
       )}

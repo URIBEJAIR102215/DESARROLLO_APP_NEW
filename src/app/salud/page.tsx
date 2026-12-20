@@ -169,10 +169,10 @@ function SaludForm() {
   if (done) {
     return (
       <AppShell title="Salud">
-        <div role="alert" className="flex flex-col items-center gap-3 rounded-3xl border-2 border-pasto-700 bg-pasto-100 p-6 text-center">
-          <CircleCheck aria-hidden className="size-16 text-pasto-700" strokeWidth={2.25} />
+        <div role="alert" className="flex flex-col items-center gap-3 rounded-3xl bg-pasto-100 p-6 text-center">
+          <CircleCheck aria-hidden className="size-14 text-pasto-700" strokeWidth={2.25} />
           <p className="text-2xl font-bold">Guardado</p>
-          <p className="text-lg">{done}</p>
+          <p className="text-base">{done}</p>
         </div>
         <ButtonLink href="/" Icon={CalendarDays}>
           Ver alertas en Inicio
@@ -230,15 +230,15 @@ function SaludForm() {
             <input id="fmonta" type="date" max={todayISO()} value={matingDate} onChange={(e) => setMatingDate(e.target.value)} className={inputClass} />
           </Field>
           {birth && (
-            <div aria-live="polite" className="flex gap-3 rounded-2xl border-2 border-pasto-900 bg-white p-4">
+            <div aria-live="polite" className="flex gap-3 tarjeta p-4">
               <Baby aria-hidden className="size-10 shrink-0 text-pasto-700" />
               <div>
-                <p className="text-lg">Parto estimado</p>
-                <p className="text-3xl font-bold tabular-nums">{formatDateEC(birth)}</p>
-                <p className="text-lg font-bold">
+                <p className="text-base">Parto estimado</p>
+                <p className="text-2xl font-bold tabular-nums">{formatDateEC(birth)}</p>
+                <p className="text-base font-semibold">
                   {daysLeft! > 0 ? `Faltan ${daysLeft} días` : daysLeft === 0 ? "Es hoy" : `Pasó hace ${-daysLeft!} días`}
                 </p>
-                <p className="mt-1 text-base text-tinta/75">
+                <p className="mt-1 text-sm text-tenue">
                   Se calcula con {GESTATION_DAYS} días de gestación (promedio de la vaca). Puede adelantarse o atrasarse
                   unos {BIRTH_SPREAD_DAYS} días. Confirma la preñez con tu veterinario.
                 </p>
@@ -277,7 +277,7 @@ function SaludForm() {
             <button
               type="button"
               onClick={() => setProduct("Carbunco")}
-              className="-mt-3 self-start rounded-xl bg-pasto-100 px-4 py-2 text-lg font-bold text-pasto-900 active:scale-[0.97]"
+              className="-mt-3 self-start rounded-xl bg-pasto-100 min-h-11 px-4 text-base font-semibold text-pasto-900 active:scale-[0.97]"
             >
               Carbunco
             </button>
@@ -314,8 +314,8 @@ function SaludForm() {
                       setSecondDays(d);
                       setSecondDate(addToISODate(date, { days: d }));
                     }}
-                    className={`min-h-14 rounded-2xl border-2 text-lg font-bold active:scale-[0.97] ${
-                      secondDays === d ? "border-pasto-900 bg-pasto-700 text-white" : "border-pasto-900/40 bg-white"
+                    className={`min-h-13 rounded-xl px-2 text-base font-semibold leading-tight transition-transform active:scale-[0.97] ${
+                      secondDays === d ? "bg-pasto-700 text-white shadow-sm" : "bg-white ring-1 ring-inset ring-tinta/15"
                     }`}
                   >
                     {d === 7 ? "1 semana después" : "2 semanas después"}
@@ -343,8 +343,8 @@ function SaludForm() {
                     type="button"
                     aria-pressed={preset === p.key}
                     onClick={() => pickPreset(p.key)}
-                    className={`min-h-14 rounded-2xl border-2 text-lg font-bold active:scale-[0.97] ${
-                      preset === p.key ? "border-pasto-900 bg-pasto-700 text-white" : "border-pasto-900/40 bg-white"
+                    className={`min-h-13 rounded-xl px-2 text-base font-semibold leading-tight transition-transform active:scale-[0.97] ${
+                      preset === p.key ? "bg-pasto-700 text-white shadow-sm" : "bg-white ring-1 ring-inset ring-tinta/15"
                     }`}
                   >
                     {p.label}
@@ -363,15 +363,15 @@ function SaludForm() {
                 className={inputClass}
               />
               {nextDue && (
-                <button type="button" onClick={() => { setNextDue(""); setPreset(null); }} className="self-start text-lg font-bold text-alerta-700 underline">
+                <button type="button" onClick={() => { setNextDue(""); setPreset(null); }} className="min-h-11 self-start text-base font-semibold text-alerta-700">
                   Quitar próximo control
                 </button>
               )}
             </Field>
           )}
 
-          <details className="rounded-2xl bg-white p-3">
-            <summary className="min-h-12 cursor-pointer content-center text-lg font-bold">Más datos: responsable, costo, notas</summary>
+          <details className="tarjeta px-4 py-3">
+            <summary className="min-h-12 cursor-pointer content-center text-base font-semibold">Más datos: responsable, costo, notas</summary>
             <div className="mt-3 flex flex-col gap-4">
               <Field label="Responsable" htmlFor="resp" hint="Quién aplicó el producto.">
                 <input id="resp" value={responsible} onChange={(e) => setResponsible(e.target.value)} className={inputClass} />
@@ -388,7 +388,7 @@ function SaludForm() {
       )}
 
       {error && (
-        <p role="alert" className="rounded-2xl bg-alerta-100 p-3 text-lg font-bold text-alerta-900">
+        <p role="alert" className="rounded-xl bg-alerta-100 px-4 py-3 text-base font-semibold text-alerta-900">
           {error}
         </p>
       )}
@@ -398,7 +398,7 @@ function SaludForm() {
       </Button>
 
       {preAnimal && (
-        <Link href={`/ganado/ficha?id=${preAnimal}`} className="text-center text-lg font-bold text-pasto-700 underline">
+        <Link href={`/ganado/ficha?id=${preAnimal}`} className="inline-flex min-h-12 items-center justify-center text-base font-semibold text-pasto-700">
           Ver la ficha del animal
         </Link>
       )}

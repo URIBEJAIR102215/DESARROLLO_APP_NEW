@@ -14,28 +14,28 @@ export function SyncIndicator() {
 
   let Icon = CloudCheck;
   let label = "En línea";
-  let tone = "bg-pasto-100 text-pasto-900 border-pasto-700";
+  let tone = "text-pasto-500";
 
   if (!online) {
     Icon = CloudOff;
     // El ícono de nube tachada ya dice "sin señal": el texto queda corto para no tapar el título
     label = pending.total ? `${pending.total} por subir` : "Sin señal";
-    tone = "bg-tierra-100 text-tierra-900 border-tierra-700";
+    tone = "text-tierra-700";
   } else if (syncing) {
     Icon = RefreshCw;
     label = "Subiendo…";
   } else if (pending.errors > 0) {
     Icon = TriangleAlert;
     label = `${pending.errors} con error`;
-    tone = "bg-alerta-100 text-alerta-900 border-alerta-700";
+    tone = "text-alerta-700";
   } else if (lastResult?.state === "sin_sesion" || lastResult?.state === "sin_configurar") {
     Icon = CloudOff;
     label = "Sin respaldo";
-    tone = "bg-sol-100 text-sol-900 border-sol-700";
+    tone = "text-sol-700";
   } else if (pending.total > 0) {
     Icon = CloudUpload;
     label = `${pending.total} por subir`;
-    tone = "bg-sol-100 text-sol-900 border-sol-700";
+    tone = "text-sol-700";
   }
 
   const hint =
@@ -51,9 +51,9 @@ export function SyncIndicator() {
       title={hint ?? "Ver el respaldo"}
       aria-live="polite"
       aria-label={`${online ? "" : "Sin señal, "}${label}`}
-      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 px-3 text-base font-bold ${tone} shrink-0`}
+      className={`inline-flex min-h-11 items-center shrink-0 gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold shadow-tarjeta`}
     >
-      <Icon aria-hidden className={`size-5 ${syncing ? "animate-spin" : ""}`} strokeWidth={2.5} />
+      <Icon aria-hidden className={`size-5 ${tone} ${syncing ? "animate-spin" : ""}`} strokeWidth={2.5} />
       <span className="whitespace-nowrap">{label}</span>
     </Link>
   );

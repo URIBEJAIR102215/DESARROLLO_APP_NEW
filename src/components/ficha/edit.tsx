@@ -96,7 +96,7 @@ export function EditAnimal({ animal }: { animal: Animal }) {
         <Field label="Madre">
           <AnimalPicker animals={mothers} value={mother} onChange={setMother} emptyText="No hay vacas registradas." />
         </Field>
-        {error && <p className="text-lg font-bold text-alerta-700">{error}</p>}
+        {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
         <Button onClick={save}>Guardar cambios</Button>
       </Sheet>
     </>

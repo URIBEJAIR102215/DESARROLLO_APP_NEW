@@ -10,7 +10,7 @@ import { AlertsList } from "@/components/home/alerts-list";
 import { FarmCalendar, type CalendarEvent } from "@/components/home/calendar";
 import { PregnantCows } from "@/components/home/pregnant";
 import { VisualSearch } from "@/components/home/visual-search";
-import { Choice, inputClass } from "@/components/ui/field";
+import { Choice } from "@/components/ui/field";
 import { buildAlerts, worstLevelByAnimal, type AlertLevel } from "@/lib/alerts/alerts";
 import { daysBetween, todayISO } from "@/lib/dates/dates";
 import { getDB } from "@/lib/db/dexie";
@@ -98,44 +98,46 @@ export default function Inicio() {
 
   return (
     <AppShell title="Mi Ganado">
-      <section aria-label="Ganado activo" className="grid grid-cols-3 gap-2">
-        {ANIMAL_CATEGORIES.map((c) => (
-          <Link key={c} href="/ganado" className="rounded-2xl border-2 border-pasto-900 bg-white px-2 py-3 text-center active:scale-[0.97]">
-            <p className="text-4xl font-bold tabular-nums">{data ? counts[c] : "…"}</p>
-            <p className="text-lg">{LABELS[c]}</p>
-          </Link>
-        ))}
+      <section aria-label="Ganado activo" className="overflow-hidden rounded-[1.25rem] bg-pasto-700 text-white shadow-sm">
+        <p className="px-4 pt-3.5 text-sm font-medium text-pasto-100">Ganado activo</p>
+        <div className="grid grid-cols-3 divide-x divide-white/15 pb-1.5">
+          {ANIMAL_CATEGORIES.map((c) => (
+            <Link key={c} href="/ganado" className="px-4 pb-2.5 pt-1 transition-colors active:bg-pasto-900">
+              <p className="text-4xl font-bold leading-tight tabular-nums">{data ? counts[c] : "…"}</p>
+              <p className="text-sm font-medium text-pasto-100">{LABELS[c]}</p>
+            </Link>
+          ))}
+        </div>
       </section>
 
-      <section aria-label="Buscar" className="flex flex-col gap-2">
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-6 -translate-y-1/2 text-tinta/60" />
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar por nombre"
-              aria-label="Buscar por nombre"
-              className={`${inputClass} pl-12`}
-            />
-          </div>
+      <section aria-label="Buscar" className="flex flex-col gap-1.5">
+        {/* Un solo campo: buscar por nombre, filtros y foto van juntos */}
+        <div className="flex min-h-14 items-center tarjeta pr-1.5 has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-pasto-500">
+          <Search aria-hidden className="ml-4 size-5 shrink-0 text-tenue" />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Buscar por nombre"
+            aria-label="Buscar por nombre"
+            className="min-h-13 min-w-0 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-tenue"
+          />
           <button
             type="button"
             onClick={() => setShowFilters((v) => !v)}
             aria-expanded={showFilters}
             aria-label="Filtros"
-            className={`grid size-14 shrink-0 place-items-center rounded-2xl border-2 border-pasto-900 active:scale-[0.97] ${
-              showFilters ? "bg-pasto-700 text-white" : "bg-white"
+            className={`grid size-11 shrink-0 place-items-center rounded-xl transition-transform active:scale-[0.95] ${
+              showFilters ? "bg-pasto-700 text-white" : "bg-pasto-100 text-pasto-900"
             }`}
           >
-            <SlidersHorizontal aria-hidden className="size-7" strokeWidth={2.5} />
+            <SlidersHorizontal aria-hidden className="size-5.5" strokeWidth={2.25} />
           </button>
         </div>
 
         {showFilters && (
-          <div className="flex flex-col gap-3 rounded-2xl bg-white p-3">
-            <p className="text-lg font-bold">Urgencia</p>
+          <div className="flex flex-col gap-3 tarjeta p-4">
+            <p className="text-base font-semibold">Urgencia</p>
             <Choice<Urg>
               name="Urgencia"
               value={urg}
@@ -148,7 +150,7 @@ export default function Inicio() {
                 { value: "verde", label: "Verde" },
               ]}
             />
-            <p className="text-lg font-bold">Edad</p>
+            <p className="text-base font-semibold">Edad</p>
             <Choice<Edad>
               name="Edad"
               value={edad}
@@ -161,7 +163,7 @@ export default function Inicio() {
                 { value: "mas3", label: "> 3" },
               ]}
             />
-            <p className="text-lg font-bold">Ordenar por fecha</p>
+            <p className="text-base font-semibold">Ordenar por fecha</p>
             <Choice<Orden>
               name="Orden"
               value={orden}
@@ -181,7 +183,7 @@ export default function Inicio() {
 
         {filtering &&
           (results.length === 0 ? (
-            <p className="rounded-2xl bg-white p-3 text-lg">Ningún animal activo coincide.</p>
+            <p className="tarjeta px-4 py-3 text-base text-tenue">Ningún animal activo coincide.</p>
           ) : (
             <ul className="grid grid-cols-2 gap-3" aria-label="Resultados">
               {results.map((a) => (

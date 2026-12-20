@@ -53,24 +53,24 @@ export function WeightsSection({ animalId, chart = true }: { animalId: string; c
       {chart && rows.length > 0 && <WeightChart records={rows} />}
       <Link
         href={`/peso?animal=${animalId}`}
-        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-pasto-900 bg-white text-lg font-bold active:scale-[0.98]"
+        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white text-base font-semibold ring-1 ring-inset ring-tinta/15 active:scale-[0.98]"
       >
         <Camera aria-hidden className="size-6" /> Estimar con fotos
       </Link>
       {rows.length === 0 ? (
         <Empty>Sin pesos registrados.</Empty>
       ) : (
-        <ul className="divide-y-2 divide-pasto-900/10">
+        <ul className="divide-y divide-linea">
           {rows.map((w) => (
             <li key={w.id} className="flex items-center justify-between gap-2 py-2">
               <div>
-                <p className="text-lg font-bold tabular-nums">{formatWeight(w.weight_kg)}</p>
-                <p className="text-base text-tinta/75">
+                <p className="text-base font-semibold tabular-nums">{formatWeight(w.weight_kg)}</p>
+                <p className="text-sm text-tenue">
                   {methodLabel(w)}
                   {w.error_margin_kg ? `, margen ± ${formatWeight(w.error_margin_kg)}` : ""}
                 </p>
               </div>
-              <p className="text-base">{formatDateEC(toLocalISODate(new Date(w.recorded_at)))}</p>
+              <p className="text-sm text-tenue">{formatDateEC(toLocalISODate(new Date(w.recorded_at)))}</p>
             </li>
           ))}
         </ul>
@@ -80,11 +80,11 @@ export function WeightsSection({ animalId, chart = true }: { animalId: string; c
           <input id="peso" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} className={inputClass} />
         </Field>
         <Choice<"kg" | "lb"> name="Unidad" value={unit} onChange={setUnit} columns={2} options={[{ value: "kg", label: "kg" }, { value: "lb", label: "lb" }]} />
-        {isValidWeightKg(kg) && <p className="text-xl font-bold tabular-nums">{formatWeight(kg)}</p>}
+        {isValidWeightKg(kg) && <p className="text-base font-semibold tabular-nums">{formatWeight(kg)}</p>}
         <Field label="Fecha" htmlFor="fpeso">
           <input id="fpeso" type="date" max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
         </Field>
-        {error && <p className="text-lg font-bold text-alerta-700">{error}</p>}
+        {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
         <Button onClick={save}>Guardar peso</Button>
       </Sheet>
     </Section>

@@ -30,8 +30,8 @@ export function StatusBlock({ animal }: { animal: Animal }) {
 
   if (animal.status !== "activo") {
     return (
-      <div className="flex flex-col gap-3 rounded-2xl border-2 border-tierra-700 bg-tierra-100 p-4">
-        <p className="text-lg">
+      <div className="flex flex-col gap-3 rounded-2xl bg-tierra-100 p-4">
+        <p className="text-base">
           <strong>{STATUS_LABEL[animal.status]}</strong>
           {animal.status_date ? ` el ${formatDateEC(animal.status_date)}` : ""}. Ya no cuenta en el ganado activo.
         </p>
@@ -46,13 +46,13 @@ export function StatusBlock({ animal }: { animal: Animal }) {
     <>
       <div className="grid grid-cols-3 gap-2">
         {ACTIONS.map(({ status, label, Icon }) => (
-          <Button key={status} variant="secundario" Icon={Icon} onClick={() => setPick(status)} className="flex-col gap-1 px-2">
+          <Button key={status} variant="secundario" Icon={Icon} onClick={() => setPick(status)} className="min-h-12 px-2 text-sm">
             {label}
           </Button>
         ))}
       </div>
       <Sheet open={pick !== null} title={pick ? `Registrar ${ACTIONS.find((a) => a.status === pick)!.label.toLowerCase()}` : ""} onClose={() => setPick(null)}>
-        <p className="text-lg">
+        <p className="text-base">
           <strong>{animal.name}</strong> dejará de contar en el ganado activo. Su historial se conserva.
         </p>
         <Field label="Fecha" htmlFor="fbaja">

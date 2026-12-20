@@ -18,9 +18,9 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Secciones"
-      className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-pasto-900 bg-white pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-md border-t border-linea bg-white pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="mx-auto grid max-w-lg grid-cols-5">
+      <ul className="grid grid-cols-5">
         {TABS.map(({ href, label, Icon }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (
@@ -28,11 +28,14 @@ export function BottomNav() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-base font-bold transition-colors active:scale-[0.97] ${
-                  active ? "bg-pasto-700 text-white" : "text-tinta"
+                className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-[0.8rem] transition-transform active:scale-[0.96] ${
+                  active ? "font-bold text-pasto-700" : "font-medium text-tenue"
                 }`}
               >
-                <Icon aria-hidden className="size-7" strokeWidth={active ? 2.75 : 2.25} />
+                {/* Píldora suave detrás del ícono: marca la pestaña sin pintar todo el bloque */}
+                <span className={`grid h-8 w-14 place-items-center rounded-full transition-colors ${active ? "bg-pasto-200" : ""}`}>
+                  <Icon aria-hidden className="size-6" strokeWidth={active ? 2.5 : 2} />
+                </span>
                 {label}
               </Link>
             </li>

@@ -3,7 +3,7 @@
 import { Check, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AnimalPhoto } from "@/components/animal-photo";
-import { inputClass } from "@/components/ui/field";
+import { searchClass } from "@/components/ui/field";
 import type { Animal } from "@/lib/db/types";
 
 /**
@@ -40,14 +40,14 @@ export function SelectAnimals({
   return (
     <div className="flex flex-col gap-2">
       <div className="relative">
-        <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-6 -translate-y-1/2 text-tinta/60" />
+        <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-tenue" />
         <input
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Buscar por nombre"
           aria-label="Buscar animal por nombre"
-          className={`${inputClass} pl-12`}
+          className={searchClass}
         />
       </div>
 
@@ -57,7 +57,7 @@ export function SelectAnimals({
           onClick={() =>
             onChange(allVisible ? value.filter((v) => !list.some((a) => a.id === v)) : [...new Set([...value, ...list.map((a) => a.id)])])
           }
-          className="min-h-12 rounded-xl bg-pasto-100 text-lg font-bold text-pasto-900 active:scale-[0.98]"
+          className="min-h-12 rounded-xl bg-pasto-100 text-base font-semibold text-pasto-900 active:scale-[0.98]"
         >
           {allVisible ? "Quitar todos" : `Elegir los ${list.length}${term ? " encontrados" : ""}`}
         </button>
@@ -73,8 +73,8 @@ export function SelectAnimals({
                   type="button"
                   aria-pressed={on}
                   onClick={() => toggle(a.id)}
-                  className={`relative w-full overflow-hidden rounded-xl border-2 bg-white text-left active:scale-[0.97] ${
-                    on ? "border-pasto-700 ring-4 ring-pasto-500" : "border-pasto-900/40"
+                  className={`relative w-full overflow-hidden rounded-xl bg-white text-left shadow-tarjeta active:scale-[0.97] ${
+                    on ? "ring-3 ring-pasto-700" : ""
                   }`}
                 >
                   <AnimalPhoto animal={a} className="aspect-square w-full" />
@@ -83,7 +83,7 @@ export function SelectAnimals({
                       <Check aria-hidden className="size-5" strokeWidth={3} />
                     </span>
                   )}
-                  <span className="block truncate px-2 py-1 text-base font-bold">{a.name}</span>
+                  <span className="block truncate px-2 py-1 text-sm font-semibold">{a.name}</span>
                 </button>
               </li>
             );
@@ -98,7 +98,7 @@ export function SelectAnimals({
             onAddNew(q.trim());
             setQ(""); // al volver, se ve la lista completa con el nuevo ya elegido
           }}
-          className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-pasto-900 bg-white text-lg font-bold active:scale-[0.98]"
+          className="flex min-h-13 items-center justify-center gap-2 rounded-2xl bg-pasto-100 px-4 text-base font-semibold text-pasto-900 transition-transform active:scale-[0.98]"
         >
           <Plus aria-hidden className="size-6" strokeWidth={2.75} />
           {term ? `Registrar "${q.trim()}"` : "Registrar un animal"}
