@@ -11,7 +11,7 @@ import { SYNCED_TABLES, type LocalPhoto, type SyncedTableName } from "@/lib/db/t
 import { signOut } from "@/lib/sync/auth";
 import { descargarTodo, masNueva, mismaClave } from "@/lib/sync/pull";
 import { detenerSync, type SyncBackend } from "@/lib/sync/sync-engine";
-import { BASE_LOCAL, basesPorBorrar, getCuenta, guardarCuenta, nombreBase, setBasesPorBorrar, volverAPedirAcceso, type Cuenta } from "./session";
+import { BASE_LOCAL, basesPorBorrar, getCuenta, guardarCuenta, nombreBase, setBasesPorBorrar, type Cuenta } from "./session";
 
 export type Entrada =
   | { estado: "sin_sesion" }
@@ -155,7 +155,6 @@ export async function cerrarSesion({ perderPendientes = false } = {}, salir: () 
       // Se anota antes de borrar: si la app se cierra a la mitad, termina al abrir
       setBasesPorBorrar([...new Set([...basesPorBorrar(), nombre])]);
       guardarCuenta(null);
-      volverAPedirAcceso();
     }
     // A la vez: con señal mala, avisar a la nube puede tardar y los datos no deben esperar.
     // Sin señal igual se borra la sesión de este teléfono.

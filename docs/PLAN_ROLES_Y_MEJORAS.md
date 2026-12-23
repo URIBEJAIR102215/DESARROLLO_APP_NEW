@@ -215,14 +215,17 @@ Sin rediseño. Las pantallas solo cambiaron de dónde leen y qué se oculta al e
 
 | Pantalla | `dueno` | `empleado` |
 |---|---|---|
-| Acceso (al abrir, si la nube está conectada y nadie ha entrado) | Entra con su correo. Si hay datos `Sin respaldo`, se le pregunta si los vincula | Entra con su correo y canjea su código |
+| Acceso (al abrir, si la nube está conectada y nadie ha entrado) | Entra con su correo. Si hay datos `Sin respaldo`, se le pregunta si los vincula | Entra con su correo; la primera vez canjea su código |
 | Inicio | Resumen y bandeja de solicitudes: aprobar o rechazar con nota | Resumen |
 | Ganado | Baja (venta, muerte, salida) y **Eliminar definitivamente** | **Solicitar baja** con motivo, fecha, nota y foto, y la lista **Mis solicitudes de baja** |
 | Leche | Todo, y desde qué día rige el precio | Solo día, litros, foto y notas |
 | Respaldo | Empleados: crear y anular códigos, desactivar y activar | Su cuenta |
 
 - **Nadie se registra como dueño.** Un correo sin hacienda no entra; la hacienda la crea quien administra Supabase.
-- **Seguir sin cuenta** deja usar la app como antes, para no bloquear a quien ya tenía datos en el teléfono.
+- **Ya no existe "Seguir sin cuenta"** (23-dic-2026, pedido del dueño): con la nube conectada siempre se entra con correo. Los datos
+  de antes siguen en el teléfono y el dueño puede vincularlos al entrar.
+- **Un correo = una cuenta = un rol.** El código de invitación se pide solo si el correo no está en ninguna hacienda. En otro
+  teléfono basta el correo. Si se toca el botón del otro rol, la app avisa y entra con el rol registrado.
 - **Responder una solicitud necesita señal.** Antes se sube lo pendiente, para que una edición atrasada no deshaga la baja.
 - **Aprobar un error de registro borra el animal** con su historial, después de confirmar.
 - **Empleado desactivado:** la app se le bloquea cuando su teléfono se conecta. Lo descargado sigue guardado en ese teléfono

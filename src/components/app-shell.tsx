@@ -18,10 +18,11 @@ export function AppShell({
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col bg-cal">
       <header className="sticky top-0 z-30 border-b border-linea bg-cal/95 backdrop-blur pt-[env(safe-area-inset-top)]">
-        <div className="flex items-center justify-between gap-2 px-4 py-2">
+        {/* Alto fijo: con o sin botón de volver, y con títulos de dos líneas, mide lo mismo */}
+        <div className="flex h-17 items-center justify-between gap-2 px-4">
           <div className="flex min-w-0 items-center gap-2">
             {action}
-            <h1 className={`font-extrabold ${action ? "line-clamp-2 text-xl leading-tight" : "truncate text-2xl"}`}>{title}</h1>
+            <h1 className="line-clamp-2 text-2xl font-extrabold leading-[1.1]">{title}</h1>
           </div>
           <SyncIndicator />
         </div>

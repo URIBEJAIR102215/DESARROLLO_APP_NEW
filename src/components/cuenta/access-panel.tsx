@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { activarCuenta, consultarEntrada, type Entrada } from "@/lib/auth/access";
-import { getCuenta } from "@/lib/auth/session";
+import { getCuenta, type Rol } from "@/lib/auth/session";
 import { aceptarInvitacion, sendLoginCode, signOut, TURNSTILE_SITE_KEY, useSessionEmail, verifyLoginCode } from "@/lib/sync/auth";
 import { createSupabaseBackend } from "@/lib/sync/supabase-backend";
 import { Turnstile } from "./turnstile";
@@ -45,17 +45,20 @@ export function useAccion() {
 type Run = ReturnType<typeof useAccion>["run"];
 
 /**
- * Entrar a una hacienda. El dueño entra con su correo; el empleado, además,
- * canjea el código que le dieron. Nadie puede registrarse aquí como dueño: el
- * rol lo pone siempre la nube.
+ * Entrar a una hacienda. Todos entran con su correo; el código de invitación se
+ * pide solo si ese correo todavía no está en ninguna hacienda. Nadie puede
+ * registrarse aquí como dueño, y cada correo tiene un solo rol: lo pone la
+ * nube, no el botón que se tocó.
  */
 export function AccessPanel() {
   const { online } = useSync();
   const { email: sessionEmail, ready } = useSessionEmail();
   const { run, busy, error } = useAccion();
-  const [quien, setQuien] = useState<"dueno" | "empleado" | null>(null);
+  const [quien, setQuien] = useState<Rol | null>(null);
   const [invitacion, setInvitacion] = useState("");
   const [entrada, setEntrada] = useState<Entrada | null>(null);
+  /** Ya se le avisó que su correo tiene el otro rol, y siguió */
+  const [avisado, setAvisado] = useState(false);
 
   /** Pregunta a la nube quién es, canjea el código si hace falta y entra si no hay nada que decidir. */
   async function continuar(correo: string | null) {
@@ -65,7 +68,8 @@ export function AccessPanel() {
       await aceptarInvitacion(invitacion);
       e = await consultarEntrada(backend(), correo);
     }
-    if (e.estado === "listo" && (e.locales === 0 || getCuenta())) return entrar(e, false);
+    const otroRol = e.estado === "listo" && quien !== null && quien !== e.cuenta.rol;
+    if (e.estado === "listo" && !otroRol && (e.locales === 0 || getCuenta())) return entrar(e, false);
     setEntrada(e);
   }
 
@@ -75,19 +79,6 @@ export function AccessPanel() {
   }
 
   const sinSenal = !online && <p className="rounded-xl bg-sol-100 p-3 text-base">Para entrar por primera vez necesitas señal.</p>;
-  const campoCodigo = (hint?: string) => (
-    <Field label="Código de invitación" htmlFor="invitacion" hint={hint}>
-      <input
-        id="invitacion"
-        autoCapitalize="characters"
-        autoComplete="off"
-        placeholder="XXXX-XXXX-XXXX"
-        value={invitacion}
-        onChange={(e) => setInvitacion(e.target.value)}
-        className={inputClass}
-      />
-    </Field>
-  );
 
   if (!ready) return null;
 
@@ -108,22 +99,12 @@ export function AccessPanel() {
         ) : (
           <>
             <p className="text-base">
-              {quien === "dueno"
-                ? "Escribe tu correo. Te llega un código de 6 números para entrar."
-                : "Escribe el código que te dio el dueño y tu correo. Al correo te llega otro código, de 6 números, para entrar."}
+              Escribe tu correo. Te llega un código de 6 números para entrar.
+              {quien === "empleado" && " Si es tu primera vez, después te pedimos el código que te dio el dueño."}
             </p>
-            {quien === "empleado" && campoCodigo("Si ya te uniste antes, déjalo vacío.")}
             <LoginForm busy={busy} online={online} run={run} onDone={continuar} />
             {error}
-            <Button
-              variant="suave"
-              Icon={ArrowLeft}
-              disabled={busy}
-              onClick={() => {
-                setInvitacion("");
-                setQuien(null);
-              }}
-            >
+            <Button variant="suave" Icon={ArrowLeft} disabled={busy} onClick={() => setQuien(null)}>
               Volver
             </Button>
           </>
@@ -133,34 +114,85 @@ export function AccessPanel() {
   }
 
   const listo = entrada?.estado === "listo" ? entrada : null;
+  const rol = listo?.cuenta.rol;
+  const otroRol = !!rol && quien !== null && quien !== rol;
+  const preguntarDatos = rol === "dueno" && (!otroRol || avisado);
+  const hacienda = listo?.cuenta.hacienda ?? "la hacienda";
   return (
     <section className="flex flex-col gap-3 tarjeta p-4">
       <p className="text-base">
         Entraste como <strong>{sessionEmail}</strong>
       </p>
       {sinSenal}
-      {listo?.cuenta.rol === "empleado" ? (
+      {listo ? (
         <>
-          <p className="rounded-xl bg-sol-100 p-3 text-base">
-            Este teléfono tiene {registros(listo.locales)} de antes. No se suben a la hacienda ni se borran: los verás otra vez al cerrar sesión.
-          </p>
-          <Button disabled={busy} onClick={() => run(() => entrar(listo, false))}>
-            Entrar a {listo.cuenta.hacienda ?? "la hacienda"}
+          {otroRol && (
+            <p role="alert" className="rounded-xl bg-sol-100 p-3 text-base">
+              {rol === "empleado" ? (
+                <>
+                  Este correo está registrado como <strong>empleado</strong> de {hacienda}. No puede entrar como dueño.
+                </>
+              ) : (
+                <>
+                  Este correo es del <strong>dueño</strong> de {hacienda}. No puede entrar como empleado.
+                </>
+              )}
+            </p>
+          )}
+          {rol === "empleado" && listo.locales > 0 && (
+            <p className="rounded-xl bg-sol-100 p-3 text-base">
+              Este teléfono tiene {registros(listo.locales)} de antes. No se suben a la hacienda ni se borran: quedan guardados aparte en este teléfono.
+            </p>
+          )}
+          <Button
+            disabled={busy}
+            onClick={() => (rol === "dueno" && listo.locales > 0 ? setAvisado(true) : void run(() => entrar(listo, false)))}
+          >
+            {otroRol ? `Entrar como ${rol === "empleado" ? "empleado" : "dueño"}` : `Entrar a ${hacienda}`}
           </Button>
         </>
       ) : entrada?.estado === "sin_hacienda" ? (
         <>
-          <p className="text-base">Este correo todavía no está en ninguna hacienda.</p>
-          {campoCodigo("Lo crea el dueño en Respaldo, Empleados.")}
-          <Button disabled={busy || !online || !invitacion.trim()} onClick={() => run(() => continuar(sessionEmail))}>
-            Unirme como empleado
-          </Button>
-          <p className="text-sm text-tenue">
-            ¿Eres el dueño? Las haciendas no se crean desde la app: quien la instaló debe activar tu correo. Después vuelve y toca Comprobar.
+          <p className="text-base">
+            {quien === "dueno" ? "Este correo no es dueño de ninguna hacienda." : "Este correo todavía no está en ninguna hacienda."}
           </p>
-          <Button variant="secundario" disabled={busy || !online} onClick={() => run(() => continuar(sessionEmail))}>
-            Comprobar
-          </Button>
+          {quien !== "dueno" && (
+            <>
+              <Field
+                label="Código de invitación"
+                htmlFor="invitacion"
+                hint="Te lo da el dueño y se escribe una sola vez. Después entras solo con tu correo, en cualquier teléfono."
+              >
+                <input
+                  id="invitacion"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  placeholder="XXXX-XXXX-XXXX"
+                  value={invitacion}
+                  onChange={(e) => setInvitacion(e.target.value)}
+                  className={inputClass}
+                />
+              </Field>
+              <Button disabled={busy || !online || !invitacion.trim()} onClick={() => run(() => continuar(sessionEmail))}>
+                Unirme como empleado
+              </Button>
+            </>
+          )}
+          {quien !== "empleado" && (
+            <>
+              <p className="text-sm text-tenue">
+                ¿Eres el dueño? Las haciendas no se crean desde la app: quien la instaló debe activar tu correo. Después vuelve y toca Comprobar.
+              </p>
+              <Button variant="secundario" disabled={busy || !online} onClick={() => run(() => continuar(sessionEmail))}>
+                Comprobar
+              </Button>
+            </>
+          )}
+          {quien === "dueno" && (
+            <Button variant="secundario" Icon={HardHat} disabled={busy} onClick={() => setQuien("empleado")}>
+              Soy empleado y tengo un código
+            </Button>
+          )}
         </>
       ) : entrada?.estado === "desactivado" ? (
         <p className="rounded-xl bg-alerta-100 p-3 text-base font-semibold text-alerta-900">El dueño desactivó tu acceso.</p>
@@ -169,7 +201,7 @@ export function AccessPanel() {
           {busy ? "Entrando…" : "Continuar"}
         </Button>
       )}
-      {!(listo?.cuenta.rol === "dueno") && error}
+      {!preguntarDatos && error}
       <Button
         variant="suave"
         Icon={LogOut}
@@ -178,6 +210,7 @@ export function AccessPanel() {
           run(async () => {
             await signOut();
             setEntrada(null);
+            setAvisado(false);
             setQuien(null);
             setInvitacion("");
           })
@@ -187,7 +220,15 @@ export function AccessPanel() {
       </Button>
 
       {/* Primera vez del dueño en un teléfono con datos: se pregunta siempre, nunca se vincula solo */}
-      <Sheet open={listo?.cuenta.rol === "dueno"} title="Datos sin respaldo" onClose={() => !busy && setEntrada(null)}>
+      <Sheet
+        open={preguntarDatos}
+        title="Datos sin respaldo"
+        onClose={() => {
+          if (busy) return;
+          setEntrada(null);
+          setAvisado(false);
+        }}
+      >
         {listo && (
           <>
             <p className="text-base">

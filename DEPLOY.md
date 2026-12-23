@@ -69,7 +69,7 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
    3. En la app toca *Comprobar*. Si el teléfono ya tenía datos, pregunta si los vincula a la finca.
 
    Los empleados entran con un código de un solo uso: el dueño lo crea en *Respaldo > Empleados > Invitar empleado* y vence
-   en 7 días.
+   en 7 días. Se usa solo la primera vez: si cambia de teléfono, entra con su mismo correo y ya.
 
 **Prueba local con la nube:** copia `.env.example` a `.env.local`, pega las dos llaves y corre
 `npm run build && npm start`. En **Respaldo** entra con tu correo (uno del equipo del proyecto), escribe el código
@@ -115,7 +115,8 @@ por eso se usa un túnel. Hazlo con los pasos 1.1 a 1.5 ya listos.
    pregunta si los vinculas.
 6. **Invitar al empleado:** *Respaldo > Empleados > Invitar empleado* → nombre → *Crear código*. Anota el código
    (un solo uso, vence en 7 días).
-7. **Empleado en el celular:** abre el link del túnel → *Soy empleado* → el código → el otro correo → su código. Debe ver
+7. **Empleado en el celular:** abre el link del túnel → *Soy empleado* → el otro correo → su código de 6 números →
+   el código de invitación (solo la primera vez). Debe ver
    el ganado del dueño y en *Respaldo* "Empleado de La Esperanza".
 8. **Validar la sincronización** (en cada paso toca *Respaldo > Subir ahora* en el aparato que guardó):
 
@@ -176,7 +177,7 @@ no es export estático. Para revisarlas: `curl -I https://TU-LINK.vercel.app/` o
 
 En el celular, con datos móviles:
 
-1. Abre el link. Debe salir *Mi Ganado* con las 5 pestañas.
+1. Abre el link. Debe salir *Mi Ganado* con las 4 pestañas y, al tocar *En línea*, el botón *Peso IA* al final.
 2. Navega por Inicio, Ganado, Salud, Peso IA y Respaldo (así quedan guardadas).
 3. Pon **modo avión** y recarga: la app abre igual y deja registrar un animal con foto.
 4. Quita el modo avión: el indicador "N por subir" baja a 0 en menos de un minuto (con sesión iniciada).

@@ -10,11 +10,11 @@ import { Sheet } from "@/components/ui/sheet";
 import { activarCuenta, cerrarSesion, consultarEntrada, contarLocales, revisarPendientes, type Pendientes } from "@/lib/auth/access";
 import { rolDevHabilitado, setRolDev, useCuenta, useRol, type Cuenta, type Rol } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/sync/supabase-client";
-import { AccessPanel, backend, LoginForm, registros, useAccion } from "./access-panel";
+import { backend, LoginForm, registros, useAccion } from "./access-panel";
 
 const ROL_LABEL: Record<Rol, string> = { dueno: "Dueño", empleado: "Empleado" };
 
-/** Sesión del teléfono: entrar, ver con qué cuenta se trabaja y cerrar sesión. */
+/** Sesión del teléfono: con qué cuenta se trabaja y cerrar sesión. Para entrar está AccessGate. */
 export function SessionPanel() {
   const cuenta = useCuenta();
   if (!isSupabaseConfigured()) {
@@ -28,7 +28,7 @@ export function SessionPanel() {
       </>
     );
   }
-  return cuenta ? <Sesion cuenta={cuenta} /> : <AccessPanel />;
+  return cuenta && <Sesion cuenta={cuenta} />;
 }
 
 function Sesion({ cuenta }: { cuenta: Cuenta }) {

@@ -130,7 +130,7 @@ export default function LechePage() {
         </div>
       )}
 
-      <section aria-labelledby="registrar" className="flex flex-col gap-4 tarjeta p-4">
+      <section aria-labelledby="registrar" className="flex flex-col gap-4">
         <h2 id="registrar" className="text-lg font-bold">
           Leche del día
         </h2>

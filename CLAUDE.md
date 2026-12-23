@@ -84,7 +84,7 @@ en el teléfono** y abran sin internet.
 
 - Botones de **mínimo 56 px** de alto, texto de 18 px o más, alto contraste.
 - Ícono + palabra corta en cada acción. **Máximo 3 toques** para cualquier tarea.
-- Barra inferior fija con 5 pestañas: **Inicio, Peso IA, Ganado, Salud, Leche**.
+- Barra inferior fija con 4 pestañas: **Inicio, Ganado, Salud, Leche**. **Peso IA** es un botón al final de Respaldo (se abre tocando el indicador de señal).
 - Colores del semáforo: rojo = urgente (vencido u hoy), amarillo = próximos 7 días, verde = al día.
 
 ## 6. Reglas de honestidad (cero funciones ficticias)

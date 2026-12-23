@@ -3,7 +3,7 @@
 import { RefreshCw } from "lucide-react";
 import { useSync } from "@/components/sync-provider";
 import { Button } from "@/components/ui/button";
-import { seguirSinCuenta, useAcceso } from "@/lib/auth/session";
+import { useAcceso } from "@/lib/auth/session";
 import { AccessPanel } from "./access-panel";
 import { SessionPanel } from "./session-panel";
 
@@ -31,13 +31,7 @@ export function AccessGate({ children }: { children: React.ReactNode }) {
           <SessionPanel />
         </>
       ) : (
-        <>
-          <AccessPanel />
-          <button type="button" onClick={seguirSinCuenta} className="min-h-12 text-base font-semibold text-pasto-700 underline">
-            Seguir sin cuenta
-          </button>
-          <p className="-mt-3 text-center text-sm text-tenue">Sin cuenta, todo se guarda solo en este teléfono. Puedes entrar después en Respaldo.</p>
-        </>
+        <AccessPanel />
       )}
     </main>
   );
