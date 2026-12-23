@@ -55,7 +55,7 @@ export function SyncIndicator() {
       title={hint ?? "Ver el respaldo"}
       aria-live="polite"
       aria-label={`${online ? "" : "Sin señal, "}${label}`}
-      className={`inline-flex min-h-11 items-center shrink-0 gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold shadow-tarjeta`}
+      className={`inline-flex min-h-11 items-center shrink-0 gap-1.5 rounded-full bg-white px-3.5 max-[359px]:px-2.5 text-sm font-semibold shadow-tarjeta`}
     >
       <Icon aria-hidden className={`size-5 ${tone} ${syncing ? "animate-spin" : ""}`} strokeWidth={2.5} />
       <span className="whitespace-nowrap">{label}</span>

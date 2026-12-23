@@ -126,6 +126,24 @@ describe("cerrar sesión y cambiar de cuenta", () => {
   });
 });
 
+describe("qué se abre al entrar", () => {
+  it("con la nube conectada nadie pasa sin cuenta; sin nube la app abre en modo local", async () => {
+    const acceso = async () => {
+      vi.resetModules();
+      return import("@/lib/auth/session");
+    };
+    expect((await acceso()).getAcceso()).toBe("abierto");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://x.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_x");
+    const s = await acceso();
+    expect(s.getAcceso()).toBe("entrar");
+    s.guardarCuenta(EMPLEADO);
+    expect(s.getAcceso()).toBe("abierto");
+    s.guardarCuenta({ ...EMPLEADO, activo: false });
+    expect(s.getAcceso()).toBe("desactivado");
+  });
+});
+
 describe("selector de rol", () => {
   it("solo funciona en desarrollo y no toca los datos", async () => {
     setRolDev("empleado"); // en pruebas y en producción no hace nada

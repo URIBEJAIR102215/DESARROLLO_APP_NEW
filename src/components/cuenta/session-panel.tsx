@@ -8,13 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Choice } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { activarCuenta, cerrarSesion, consultarEntrada, contarLocales, revisarPendientes, type Pendientes } from "@/lib/auth/access";
+import { nombreHacienda } from "@/lib/auth/hacienda";
 import { rolDevHabilitado, setRolDev, useCuenta, useRol, type Cuenta, type Rol } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/sync/supabase-client";
-import { AccessPanel, backend, LoginForm, registros, useAccion } from "./access-panel";
+import { backend, LoginForm, registros, useAccion } from "./access-panel";
+import { CambiarNombreHacienda } from "./nombre-hacienda";
 
 const ROL_LABEL: Record<Rol, string> = { dueno: "Dueño", empleado: "Empleado" };
 
-/** Sesión del teléfono: entrar, ver con qué cuenta se trabaja y cerrar sesión. */
+/** Sesión del teléfono: con qué cuenta se trabaja y cerrar sesión. Para entrar está AccessGate. */
 export function SessionPanel() {
   const cuenta = useCuenta();
   if (!isSupabaseConfigured()) {
@@ -28,12 +30,13 @@ export function SessionPanel() {
       </>
     );
   }
-  return cuenta ? <Sesion cuenta={cuenta} /> : <AccessPanel />;
+  return cuenta && <Sesion cuenta={cuenta} />;
 }
 
 function Sesion({ cuenta }: { cuenta: Cuenta }) {
   const { online, lastResult, syncNow } = useSync();
   const { run, busy, error } = useAccion();
+  const hacienda = nombreHacienda(cuenta.hacienda);
   const [salida, setSalida] = useState<Pendientes | null>(null);
   const locales = useLiveQuery(() => contarLocales(), [cuenta.user_id], 0);
   // La sesión venció: se entra otra vez con el mismo correo, sin perder nada
@@ -59,8 +62,9 @@ function Sesion({ cuenta }: { cuenta: Cuenta }) {
         Respaldando como <strong>{cuenta.email}</strong>
         <br />
         {ROL_LABEL[cuenta.rol]}
-        {cuenta.hacienda && <> de {cuenta.hacienda}</>}
+        {hacienda && <> de {hacienda}</>}
       </p>
+      {cuenta.rol === "dueno" && cuenta.activo && <CambiarNombreHacienda />}
       {vencida && (
         <>
           <p className="rounded-xl bg-sol-100 p-3 text-base">Tu sesión venció. Entra otra vez: lo que registraste sigue aquí.</p>

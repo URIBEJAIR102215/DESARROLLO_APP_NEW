@@ -72,7 +72,8 @@ en el teléfono** y abran sin internet.
    `reproductive_events`. Ya no se piden días de retiro.
 6a. **Roles:** `dueno` y `empleado`. El dinero va en tablas aparte (`TABLAS_FINANCIERAS`) que un empleado nunca guarda
    ni descarga. Cada cuenta tiene su propia base Dexie. Detalle en `docs/PLAN_ROLES_Y_MEJORAS.md`.
-6b. **Leche:** un registro por día (`registros_leche`) y precio por litro en `precios_leche` (se precarga con el último),
+6b. **Leche:** un registro por día (`registros_leche`) y precio por litro en `precios_leche` (se precarga con el último). El empleado anota los litros;
+   el dueño no registra: pone el precio y ve el mes,
    foto de evidencia. Excel aparte con una hoja por mes.
 6c. **Alertas:** una vaca a 15 días o menos de su parto estimado va primero, con máxima prioridad.
 6d. **Peso IA** es una calculadora: no pide animal ni guarda nada. La edad que muestra es un rango según el peso.
@@ -84,7 +85,7 @@ en el teléfono** y abran sin internet.
 
 - Botones de **mínimo 56 px** de alto, texto de 18 px o más, alto contraste.
 - Ícono + palabra corta en cada acción. **Máximo 3 toques** para cualquier tarea.
-- Barra inferior fija con 5 pestañas: **Inicio, Peso IA, Ganado, Salud, Leche**.
+- Barra inferior fija con 4 pestañas: **Inicio, Ganado, Salud, Leche**. **Peso IA** es un botón al final de Respaldo (se abre tocando el indicador de señal).
 - Colores del semáforo: rojo = urgente (vencido u hoy), amarillo = próximos 7 días, verde = al día.
 
 ## 6. Reglas de honestidad (cero funciones ficticias)

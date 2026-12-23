@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, RotateCcw, Scale } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { LiveCamera } from "@/components/peso/live-camera";
@@ -122,7 +123,14 @@ export default function PesoIA() {
 
   if (step === "referencia") {
     return (
-      <AppShell title="Peso IA">
+      <AppShell
+        title="Peso IA"
+        action={
+          <Link href="/cuenta" aria-label="Volver" className="boton-redondo">
+            <ArrowLeft aria-hidden className="size-6" strokeWidth={2.25} />
+          </Link>
+        }
+      >
         {progress(1)}
         <Choice<"fotos" | "cinta">
           name="Cómo medir"

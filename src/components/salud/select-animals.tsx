@@ -8,16 +8,21 @@ import type { Animal } from "@/lib/db/types";
 
 /**
  * Elegir uno (individual) o varios animales (grupo) por nombre y foto.
- * Si el animal buscado no existe, ofrece registrarlo sin salir.
+ * Registrar uno nuevo se ofrece solo si no hay ninguno o si el nombre buscado
+ * no existe en la finca.
  */
 export function SelectAnimals({
   animals,
+  todos,
   multiple,
   value,
   onChange,
   onAddNew,
 }: {
+  /** Los que se pueden elegir aquí */
   animals: Animal[];
+  /** Todos los activos de la finca (undefined = todavía cargando) */
+  todos: Animal[] | undefined;
   multiple: boolean;
   value: string[];
   onChange: (ids: string[]) => void;
@@ -29,7 +34,8 @@ export function SelectAnimals({
     () => animals.filter((a) => !term || a.name.toLocaleLowerCase("es").includes(term)),
     [animals, term],
   );
-  const exact = animals.some((a) => a.name.toLocaleLowerCase("es") === term);
+  // Puede existir y no estar en la lista: por ejemplo, un toro cuando se busca una hembra
+  const existe = !todos || todos.some((a) => a.name.toLocaleLowerCase("es").includes(term));
 
   function toggle(id: string) {
     if (!multiple) return onChange(value[0] === id ? [] : [id]);
@@ -91,7 +97,12 @@ export function SelectAnimals({
         </ul>
       )}
 
-      {(list.length === 0 || (term && !exact)) && (
+      {list.length === 0 && todos && existe && (
+        <p className="rounded-xl bg-sol-100 px-4 py-3 text-base">
+          {term ? "Ese animal ya está registrado, pero no se puede elegir aquí." : "Ninguno de tus animales registrados se puede elegir aquí."}
+        </p>
+      )}
+      {list.length === 0 && !existe && (
         <button
           type="button"
           onClick={() => {

@@ -57,7 +57,7 @@ export function EmpleadosPanel() {
   }
 
   const mensaje = nueva
-    ? `${nueva.nombre}, entra a Mi Ganado en ${window.location.origin}, toca "Soy empleado" y escribe este código: ${nueva.codigo}. Sirve una sola vez y vence el ${fecha(nueva.vence_at)}.`
+    ? `${nueva.nombre}, entra a Mi Ganado en ${window.location.origin}, toca "Soy empleado", entra con tu correo y, cuando te lo pida, escribe este código: ${nueva.codigo}. Sirve una sola vez y vence el ${fecha(nueva.vence_at)}.`
     : "";
 
   const aviso = error && (
@@ -98,6 +98,9 @@ export function EmpleadosPanel() {
             </li>
           ))}
         </ul>
+      )}
+      {lista && lista.empleados.length > 0 && (
+        <p className="text-sm text-tenue">Si un empleado cambia de teléfono no necesita otro código: entra con su mismo correo.</p>
       )}
       {lista && lista.invitaciones.length > 0 && (
         <div>

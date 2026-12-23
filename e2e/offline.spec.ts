@@ -64,7 +64,7 @@ test.describe("sin internet", () => {
       ["/", "Alertas"],
       ["/ganado", "Registrar Animal"],
       ["/salud", "Qué vas a registrar"],
-      ["/leche", "Leche del día"],
+      ["/leche", "Precio por litro"],
       ["/peso", "Antes de tomar las fotos"],
       ["/cuenta", "Qué falta subir"],
       ["/ganado/ficha?id=x", "no existe"],
@@ -119,8 +119,17 @@ test.describe("sin internet", () => {
     await page.getByRole("button", { name: /Canela$/ }).click();
     await page.getByRole("radio", { name: /Desparasitación y Vitamina/ }).click();
     await page.getByRole("radio", { name: "Solo desparasitante" }).click();
-    await page.fill("#producto", "Ivermectina 1%");
-    await page.fill("#producto-ml", "10");
+    // Nombre y ml seguidos, sin pausa: buscar el producto no debe borrar los ml
+    await page.evaluate(() => {
+      const poner = (id: string, v: string) => {
+        const e = document.getElementById(id)!;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(e, v);
+        e.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      poner("producto", "Ivermectina 1%");
+      poner("producto-ml", "10");
+    });
+    await expect(page.locator("#producto")).toHaveValue("Ivermectina 1%");
     await page.getByText("Adicional: ml del frasco y precio").click();
     await page.fill("#producto-frasco", "500");
     await expect(page.getByText("Pendiente de precio")).toBeVisible();
@@ -150,6 +159,19 @@ test.describe("sin internet", () => {
     await expect(page.getByRole("link", { name: "Registrar Animal" })).toHaveAttribute("href", "/ganado/nuevo");
     await registrar(page, { modo: "inventario", nombre: "Tornado", categoria: "Toro", foto: "toro" });
 
+    // En Salud solo se ofrece registrar un animal si no existe
+    await page.goto("/salud");
+    await expect(page.getByRole("button", { name: /Luna$/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Registrar/ })).toHaveCount(0);
+    await page.getByLabel("Buscar animal por nombre").fill("Lu");
+    await expect(page.getByRole("button", { name: /^Registrar/ })).toHaveCount(0);
+    await page.getByLabel("Buscar animal por nombre").fill("Estrella");
+    await expect(page.getByRole("button", { name: 'Registrar "Estrella"' })).toBeVisible();
+    await page.getByRole("radio", { name: /Preñez/ }).click();
+    await page.getByLabel("Buscar animal por nombre").fill("Tornado");
+    await expect(page.getByText("ya está registrado")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Registrar/ })).toHaveCount(0);
+
     // Preñez: monta hace 275 días → parto en 8 días → máxima prioridad
     await page.goto("/salud");
     await page.getByRole("radio", { name: /Preñez/ }).click();
@@ -165,19 +187,36 @@ test.describe("sin internet", () => {
     await expect(page.locator("section[aria-labelledby=alertas] li").first()).toContainText("Luna: ¡POR PARIR!");
     await expect(page.getByText("Vacas preñadas (1)")).toBeVisible();
 
-    // Leche: hoy 15 L a 0,45; ayer 10 L con el precio ya precargado
+    // Leche: el empleado anota 15 L hoy y 10 L ayer
+    const entrarComo = (rol: string) =>
+      page.evaluate(
+        (r) => localStorage.setItem("mi-ganado:cuenta", JSON.stringify({ user_id: "b2", email: "x@x.test", hacienda_id: "a1", hacienda: "La Esperanza", rol: r, nombre: null, activo: true, verificado_at: "" })),
+        rol,
+      );
+    await entrarComo("empleado");
     await page.goto("/leche");
     await page.fill("#litros", "15");
-    await page.fill("#precio", "0,45");
-    await expect(page.getByText(/Total del día: .*6,75/)).toBeVisible();
     await page.getByRole("button", { name: "Guardar leche" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText(/Guardado\. .*15 litros × .*0,45 = .*6,75/);
-
+    await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText("15 litros");
     await page.fill("#fleche", fechaLocal(-1));
-    await expect(page.locator("#precio")).toHaveValue("0,45");
     await page.fill("#litros", "10");
     await page.getByRole("button", { name: "Guardar leche" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText("10 litros");
+
+    // El dueño no registra litros: pone el precio y ve el mes
+    await entrarComo("dueno");
+    await page.goto("/leche");
+    await expect(page.getByRole("button", { name: "Guardar precio" })).toBeVisible();
+    await expect(page.locator("#litros")).toHaveCount(0);
+    await page.fill("#precio", "0,45");
+    await page.fill("#precio-desde", fechaLocal(-1));
+    await page.getByRole("button", { name: "Guardar precio" }).click();
+    await expect(page.getByText(/Guardado: .*0,45 por litro/)).toBeVisible();
+    const dias = page.getByRole("list", { name: "Días del mes" });
+    await expect(dias).toContainText(/15 L[^]*0,45 c\/u = [^]*6,75/);
+    await dias.getByRole("button").first().click();
+    await expect(page.locator("dialog[open]")).toContainText(/15 litros[^]*6,75[^]*Sin foto/);
+    await page.locator("dialog[open]").getByRole("button", { name: "Cerrar" }).click();
 
     const [descarga] = await Promise.all([
       page.waitForEvent("download"),

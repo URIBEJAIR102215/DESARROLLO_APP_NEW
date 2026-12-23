@@ -28,7 +28,6 @@ export interface Cuenta extends Acceso {
 const CUENTA = "mi-ganado:cuenta";
 const POR_BORRAR = "mi-ganado:por-borrar";
 const ROL_DEV = "mi-ganado:rol-dev";
-const SIN_CUENTA = "mi-ganado:sin-cuenta";
 
 /** Base sin cuenta: ahí están los datos "Sin respaldo" de siempre. */
 export const BASE_LOCAL = "gestion-ganadera";
@@ -95,16 +94,12 @@ export function getRol(): Rol {
   return rolDevHabilitado() && leer(ROL_DEV) === "empleado" ? "empleado" : "dueno";
 }
 
-/** La persona eligió usar la app sin entrar; se olvida al cerrar sesión. */
-export const seguirSinCuenta = () => escribir(SIN_CUENTA, "1");
-export const volverAPedirAcceso = () => escribir(SIN_CUENTA, null);
-
-/** Qué se abre al entrar a la app. Es una guía para la persona: los permisos los pone la nube. */
+/** Qué se abre al entrar a la app: con la nube conectada, siempre hay que tener cuenta. Es una guía para la persona: los permisos los pone la nube. */
 export function getAcceso(): "abierto" | "entrar" | "desactivado" {
   if (!isSupabaseConfigured()) return "abierto";
   const cuenta = getCuenta();
   if (cuenta) return cuenta.activo ? "abierto" : "desactivado";
-  return leer(SIN_CUENTA) ? "abierto" : "entrar";
+  return "entrar";
 }
 
 export const useAcceso = () => useSyncExternalStore(suscribir, getAcceso, () => "abierto" as const);

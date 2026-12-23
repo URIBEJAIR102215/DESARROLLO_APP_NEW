@@ -31,6 +31,13 @@ export interface MilkInput {
   notes?: string | null;
 }
 
+/** 6.75 → "$6,75" */
+export const usd = (n: number) => n.toLocaleString("es-EC", { style: "currency", currency: "USD" });
+/** 15.5 → "15,5" */
+export const litros = (n: number) => n.toLocaleString("es-EC", { maximumFractionDigits: 2 });
+/** 0.45 → "0,45", para ponerlo en un campo; sin dato → "" */
+export const paraCampo = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
+
 /** "15,5" → 15.5; "" → null; texto raro → NaN (lo rechaza la validación). */
 export function parseDecimal(s: string): number | null {
   const t = s.trim().replace(",", ".");
@@ -89,6 +96,20 @@ export async function vigenteDesde(date: ISODate, db: GanaderiaDB = getDB()): Pr
 /** Último precio usado. */
 export async function lastMilkPrice(db: GanaderiaDB = getDB()): Promise<number | null> {
   return (await leerPrecios(db)).at(-1)?.precio_litro ?? null;
+}
+
+/** El dueño pone el precio por litro: vale desde ese día hasta el siguiente cambio. */
+export async function guardarPrecioLeche(desde: ISODate, valor: number, db: GanaderiaDB = getDB()): Promise<number> {
+  if (!desde) throw new Error("Elige desde qué día vale.");
+  if (desde > todayISO()) throw new Error("El día no puede ser futuro.");
+  if (!Number.isFinite(valor) || valor <= 0) throw new Error("Escribe el precio por litro.");
+  const precio = Math.round(valor * 10000) / 10000;
+  const precios = await leerPrecios(db);
+  if (precioVigente(precios, desde)?.precio_litro !== precio) {
+    const mismoDia = precios.find((p) => p.vigente_desde === desde);
+    await saveRecord("precios_leche", { ...mismoDia, precio_litro: precio, vigente_desde: desde }, db);
+  }
+  return precio;
 }
 
 /**

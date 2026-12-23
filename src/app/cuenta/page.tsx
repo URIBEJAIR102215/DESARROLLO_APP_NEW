@@ -1,16 +1,16 @@
 "use client";
 
-import { ArrowLeft, CloudUpload } from "lucide-react";
+import { ArrowLeft, CloudUpload, Scale } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { EmpleadosPanel } from "@/components/cuenta/empleados-panel";
 import { SessionPanel } from "@/components/cuenta/session-panel";
 import { SyncPanel } from "@/components/sync-panel";
 import { useSync } from "@/components/sync-provider";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { useCuenta } from "@/lib/auth/session";
 
-/** Respaldo en la nube: estado de la sincronización e inicio de sesión. */
+/** Respaldo en la nube: estado de la sincronización y sesión. Al final, el acceso a Peso IA. */
 export default function CuentaPage() {
   const { online, pending, syncing, syncNow, lastSyncAt } = useSync();
   const cuenta = useCuenta();
@@ -41,6 +41,9 @@ export default function CuentaPage() {
       <SyncPanel />
       {cuenta?.rol === "dueno" && <EmpleadosPanel />}
       <SessionPanel />
+      <ButtonLink href="/peso" variant="secundario" Icon={Scale} className="w-full">
+        Peso IA
+      </ButtonLink>
     </AppShell>
   );
 }

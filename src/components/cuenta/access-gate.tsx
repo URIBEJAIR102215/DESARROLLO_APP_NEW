@@ -3,8 +3,9 @@
 import { RefreshCw } from "lucide-react";
 import { useSync } from "@/components/sync-provider";
 import { Button } from "@/components/ui/button";
-import { seguirSinCuenta, useAcceso } from "@/lib/auth/session";
+import { useAcceso } from "@/lib/auth/session";
 import { AccessPanel } from "./access-panel";
+import { PedirNombreHacienda } from "./nombre-hacienda";
 import { SessionPanel } from "./session-panel";
 
 /**
@@ -15,7 +16,13 @@ import { SessionPanel } from "./session-panel";
 export function AccessGate({ children }: { children: React.ReactNode }) {
   const acceso = useAcceso();
   const { online, syncing, syncNow } = useSync();
-  if (acceso === "abierto") return children;
+  if (acceso === "abierto")
+    return (
+      <>
+        {children}
+        <PedirNombreHacienda />
+      </>
+    );
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 bg-cal px-4 pb-8 pt-[max(2.5rem,env(safe-area-inset-top))]">
@@ -31,13 +38,7 @@ export function AccessGate({ children }: { children: React.ReactNode }) {
           <SessionPanel />
         </>
       ) : (
-        <>
-          <AccessPanel />
-          <button type="button" onClick={seguirSinCuenta} className="min-h-12 text-base font-semibold text-pasto-700 underline">
-            Seguir sin cuenta
-          </button>
-          <p className="-mt-3 text-center text-sm text-tenue">Sin cuenta, todo se guarda solo en este teléfono. Puedes entrar después en Respaldo.</p>
-        </>
+        <AccessPanel />
       )}
     </main>
   );
