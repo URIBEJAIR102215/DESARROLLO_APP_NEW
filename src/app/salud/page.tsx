@@ -54,7 +54,8 @@ function SaludForm() {
   const preAnimal = params.get("animal");
   const pre = fromParam(params.get("categoria"));
 
-  const allAnimals = useLiveQuery(() => getDB().animals.where("status").equals("activo").sortBy("name"), [], []);
+  const activos = useLiveQuery(() => getDB().animals.where("status").equals("activo").sortBy("name"), []);
+  const allAnimals = useMemo(() => activos ?? [], [activos]);
 
   const [group, setGroup] = useState(false);
   const [selected, setSelected] = useState<string[]>(preAnimal ? [preAnimal] : []);
@@ -292,7 +293,7 @@ function SaludForm() {
         label={group ? `Animales (${selected.length} ${selected.length === 1 ? "elegido" : "elegidos"})` : selectedNames[0] ? `Animal: ${selectedNames[0]}` : category === "prenez" ? "Hembra" : "Animal"}
         hint={category === "prenez" ? `Solo hembras activas de ${EDAD_MIN_HEMBRA_MESES} meses o más (las vacas sin fecha también).` : undefined}
       >
-        <SelectAnimals animals={animals} multiple={group} value={selected} onChange={setSelected} onAddNew={(name) => setAdding(name)} />
+        <SelectAnimals animals={animals} todos={activos} multiple={group} value={selected} onChange={setSelected} onAddNew={(name) => setAdding(name)} />
       </Field>
 
       {category === "prenez" ? (

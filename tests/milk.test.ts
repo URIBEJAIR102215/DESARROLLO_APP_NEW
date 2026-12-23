@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { GanaderiaDB } from "@/lib/db/dexie";
-import { lastMilkPrice, listMilk, milkTotal, parseDecimal, saveMilk, validateMilk } from "@/lib/db/milk";
+import { guardarPrecioLeche, lastMilkPrice, listMilk, milkTotal, parseDecimal, saveMilk, validateMilk } from "@/lib/db/milk";
 import { registerAnimal } from "@/lib/db/animals";
 import { estimateBirth, registerMating, validateMating } from "@/lib/db/repro";
 import { buildMilkSheets, monthLabel } from "@/lib/export/milk-excel";
@@ -44,6 +44,19 @@ describe("leche diaria", () => {
     // Un día nuevo, anterior a todos, no cambia el resto
     await saveMilk({ record_date: "2026-11-30", liters: 10, price_per_liter: 0.3 }, db);
     expect((await listMilk(db)).map((d) => d.price_per_liter)).toEqual([0.3, 0.45, 0.6, 0.45]);
+  });
+
+  it("el dueño pone el precio aparte: vale desde ese día hasta el siguiente cambio", async () => {
+    for (const d of ["2026-12-01", "2026-12-02", "2026-12-03"]) await saveMilk({ record_date: d, liters: 10 }, db);
+    await guardarPrecioLeche("2026-12-02", 0.45, db);
+    expect((await listMilk(db)).map((d) => d.price_per_liter)).toEqual([null, 0.45, 0.45]);
+    await guardarPrecioLeche("2026-12-03", 0.5, db);
+    await guardarPrecioLeche("2026-12-01", 0.4, db);
+    await guardarPrecioLeche("2026-12-02", 0.46, db); // corrige el mismo día, no crea otro
+    expect((await listMilk(db)).map((d) => d.price_per_liter)).toEqual([0.4, 0.46, 0.5]);
+    expect(await db.precios_leche.count()).toBe(3);
+    await expect(guardarPrecioLeche("2026-12-01", NaN, db)).rejects.toThrow(/precio/);
+    await expect(guardarPrecioLeche("2999-01-01", 1, db)).rejects.toThrow(/futuro/);
   });
 
   it("validaciones", () => {

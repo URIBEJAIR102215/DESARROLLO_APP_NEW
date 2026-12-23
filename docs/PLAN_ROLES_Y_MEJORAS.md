@@ -131,7 +131,7 @@ Así quedó en la base de datos y en la app.
 | Ver ganado, ficha, alertas, calendario | Sí | Sí |
 | Registrar animales y nacimientos, editar datos y foto | Sí | Sí |
 | Registrar salud, preñez y peso | Sí | Sí, sin costos |
-| Registrar litros de leche | Sí | Sí, sin precio ni dinero |
+| Registrar litros de leche | No en la app | Sí, sin precio ni dinero |
 | Dar de baja o volver a activo | Sí | No. Envía una solicitud |
 | Borrar registros | Sí, animales desde la ficha | No |
 | Ver y registrar gastos, precios y cierres | Sí | No |
@@ -218,7 +218,7 @@ Sin rediseño. Las pantallas solo cambiaron de dónde leen y qué se oculta al e
 | Acceso (al abrir, si la nube está conectada y nadie ha entrado) | Entra con su correo. Si hay datos `Sin respaldo`, se le pregunta si los vincula | Entra con su correo; la primera vez canjea su código |
 | Inicio | Resumen y bandeja de solicitudes: aprobar o rechazar con nota | Resumen |
 | Ganado | Baja (venta, muerte, salida) y **Eliminar definitivamente** | **Solicitar baja** con motivo, fecha, nota y foto, y la lista **Mis solicitudes de baja** |
-| Leche | Todo, y desde qué día rige el precio | Solo día, litros, foto y notas |
+| Leche | Resumen, detalle de cada día, Excel y precio por litro con su fecha. No registra litros (23-dic-2026) | Solo día, litros, foto y notas |
 | Respaldo | Empleados: crear y anular códigos, desactivar y activar | Su cuenta |
 
 - **Nadie se registra como dueño.** Un correo sin hacienda no entra; la hacienda la crea quien administra Supabase.
