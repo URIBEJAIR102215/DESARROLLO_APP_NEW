@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { activarCuenta, consultarEntrada, type Entrada } from "@/lib/auth/access";
+import { nombreHacienda } from "@/lib/auth/hacienda";
 import { getCuenta, type Rol } from "@/lib/auth/session";
 import { aceptarInvitacion, sendLoginCode, signOut, TURNSTILE_SITE_KEY, useSessionEmail, verifyLoginCode } from "@/lib/sync/auth";
 import { createSupabaseBackend } from "@/lib/sync/supabase-backend";
@@ -117,7 +118,7 @@ export function AccessPanel() {
   const rol = listo?.cuenta.rol;
   const otroRol = !!rol && quien !== null && quien !== rol;
   const preguntarDatos = rol === "dueno" && (!otroRol || avisado);
-  const hacienda = listo?.cuenta.hacienda ?? "la hacienda";
+  const hacienda = nombreHacienda(listo?.cuenta.hacienda) ?? "la hacienda";
   return (
     <section className="flex flex-col gap-3 tarjeta p-4">
       <p className="text-base">
@@ -233,7 +234,7 @@ export function AccessPanel() {
           <>
             <p className="text-base">
               Este teléfono tiene <strong>{registros(listo.locales)}</strong> de antes de entrar, sin copia en la nube. ¿Son de{" "}
-              <strong>{listo.cuenta.hacienda ?? "tu hacienda"}</strong>?
+              <strong>{nombreHacienda(listo.cuenta.hacienda) ?? "tu hacienda"}</strong>?
             </p>
             <p className="text-base">Si los vinculas, se suben y tus empleados también los verán, menos los precios y gastos.</p>
             {error}

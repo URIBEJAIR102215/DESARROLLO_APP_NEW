@@ -22,7 +22,7 @@ export function AppShell({
         <div className="flex h-17 items-center justify-between gap-2 px-4">
           <div className="flex min-w-0 items-center gap-2">
             {action}
-            <h1 className="line-clamp-2 text-2xl font-extrabold leading-[1.1]">{title}</h1>
+            <h1 className="line-clamp-2 text-2xl max-[359px]:text-lg font-extrabold leading-[1.1]">{title}</h1>
           </div>
           <SyncIndicator />
         </div>

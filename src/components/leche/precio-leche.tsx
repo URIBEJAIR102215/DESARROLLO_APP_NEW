@@ -39,7 +39,7 @@ export function PrecioLeche() {
       <h2 id="precio-titulo" className="text-lg font-bold">
         Precio por litro
       </h2>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-[2fr_3fr] gap-3">
         <Field label="Precio (USD)" htmlFor="precio">
           <input id="precio" inputMode="decimal" value={price ?? paraCampo(actual)} onChange={(e) => setPrice(e.target.value)} className={inputClass} autoComplete="off" />
         </Field>

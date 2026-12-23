@@ -67,6 +67,8 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
       ```
 
    3. En la app toca *Comprobar*. Si el teléfono ya tenía datos, pregunta si los vincula a la finca.
+   4. El nombre se puede cambiar después: el dueño lo hace en *Respaldo > Cambiar nombre*. Si quedó el
+      texto de ejemplo, la app se lo pregunta al entrar.
 
    Los empleados entran con un código de un solo uso: el dueño lo crea en *Respaldo > Empleados > Invitar empleado* y vence
    en 7 días. Se usa solo la primera vez: si cambia de teléfono, entra con su mismo correo y ya.
