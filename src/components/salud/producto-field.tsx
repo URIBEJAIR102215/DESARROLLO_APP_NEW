@@ -6,6 +6,7 @@ import { inputClass } from "@/components/ui/field";
 import type { DatosProducto } from "@/lib/db/health";
 import { buscarProducto, costoAplicado, precioVigente, productosDe, ultimaAplicacion } from "@/lib/db/productos";
 import type { HealthCategory } from "@/lib/db/types";
+import type { Dispatch, SetStateAction } from "react";
 
 /** Lo que se escribe del producto (texto, para no pelear con la coma decimal). */
 export interface FormProducto {
@@ -55,21 +56,19 @@ export function ProductoField({
   etiqueta: string;
   categoria: HealthCategory;
   value: FormProducto;
-  onChange: (f: FormProducto) => void;
+  onChange: Dispatch<SetStateAction<FormProducto>>;
   dueno: boolean;
 }) {
   const productos = useLiveQuery(() => productosDe(categoria), [categoria], []);
   const memoria = useLiveQuery(() => recordar(value.nombre, categoria, dueno), [value.nombre, categoria, dueno], null);
 
   async function cambiarNombre(nombre: string) {
+    onChange((f) => ({ ...f, nombre }));
     const r = await recordar(nombre, categoria, dueno);
-    // Solo llena lo que está vacío: nunca borra lo que la persona escribió
-    onChange({
-      ...value,
-      nombre,
-      mlFrasco: value.mlFrasco || r?.mlFrasco || "",
-      precio: value.precio || (dueno ? (r?.precio ?? "") : ""),
-    });
+    if (!r) return;
+    // Sobre lo que haya AHORA en el formulario: mientras buscaba, la persona pudo
+    // seguir escribiendo. Solo llena lo que está vacío.
+    onChange((f) => (f.nombre === nombre ? { ...f, mlFrasco: f.mlFrasco || r.mlFrasco, precio: f.precio || r.precio } : f));
   }
 
   const costo = costoAplicado(num(value.precio), num(value.mlFrasco), num(value.ml));
@@ -96,7 +95,7 @@ export function ProductoField({
           id={`${id}-ml`}
           inputMode="decimal"
           value={value.ml}
-          onChange={(e) => onChange({ ...value, ml: e.target.value })}
+          onChange={(e) => onChange((f) => ({ ...f, ml: e.target.value }))}
           className={`${inputClass} px-3 text-center`}
           placeholder="ml"
         />
@@ -110,7 +109,7 @@ export function ProductoField({
       {ultima != null && !value.ml && (
         <button
           type="button"
-          onClick={() => onChange({ ...value, ml: texto(ultima) })}
+          onClick={() => onChange((f) => ({ ...f, ml: texto(ultima) }))}
           className="min-h-11 self-start rounded-xl bg-pasto-100 px-4 text-base font-semibold text-pasto-900 active:scale-[0.97]"
         >
           Usar la última dosis: {texto(ultima)} ml
@@ -130,7 +129,7 @@ export function ProductoField({
               id={`${id}-frasco`}
               inputMode="decimal"
               value={value.mlFrasco}
-              onChange={(e) => onChange({ ...value, mlFrasco: e.target.value })}
+              onChange={(e) => onChange((f) => ({ ...f, mlFrasco: e.target.value }))}
               className={inputClass}
               placeholder="Ej.: 500"
             />
@@ -146,7 +145,7 @@ export function ProductoField({
                   id={`${id}-precio`}
                   inputMode="decimal"
                   value={value.precio}
-                  onChange={(e) => onChange({ ...value, precio: e.target.value })}
+                  onChange={(e) => onChange((f) => ({ ...f, precio: e.target.value }))}
                   className={inputClass}
                 />
               </div>

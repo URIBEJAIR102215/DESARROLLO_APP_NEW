@@ -119,8 +119,17 @@ test.describe("sin internet", () => {
     await page.getByRole("button", { name: /Canela$/ }).click();
     await page.getByRole("radio", { name: /Desparasitación y Vitamina/ }).click();
     await page.getByRole("radio", { name: "Solo desparasitante" }).click();
-    await page.fill("#producto", "Ivermectina 1%");
-    await page.fill("#producto-ml", "10");
+    // Nombre y ml seguidos, sin pausa: buscar el producto no debe borrar los ml
+    await page.evaluate(() => {
+      const poner = (id: string, v: string) => {
+        const e = document.getElementById(id)!;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(e, v);
+        e.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      poner("producto", "Ivermectina 1%");
+      poner("producto-ml", "10");
+    });
+    await expect(page.locator("#producto")).toHaveValue("Ivermectina 1%");
     await page.getByText("Adicional: ml del frasco y precio").click();
     await page.fill("#producto-frasco", "500");
     await expect(page.getByText("Pendiente de precio")).toBeVisible();
