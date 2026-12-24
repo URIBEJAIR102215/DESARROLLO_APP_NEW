@@ -1233,12 +1233,6 @@ begin
 end;
 $$;
 
--- El superadmin escribió el código de su app de autenticación en esta sesión. "aal" viene
--- dentro del permiso (JWT) firmado por Supabase Auth: el teléfono no lo puede inventar.
-create or replace function private.con_segundo_factor()
-returns boolean language sql stable security definer set search_path = ''
-as $$ select coalesce(auth.jwt() ->> 'aal' = 'aal2', false) $$;
-
 -- Todas las funciones admin_* empiezan por aquí
 create or replace function private.exigir_superadmin()
 returns void language plpgsql stable security definer set search_path = ''
@@ -1246,9 +1240,6 @@ as $$
 begin
   if not private.sesion_viva() or not exists (select 1 from private.superadmins s where s.user_id = auth.uid()) then
     raise exception 'Solo el superadmin puede hacer esto' using errcode = '42501';
-  end if;
-  if not private.con_segundo_factor() then
-    raise exception 'Falta el código de tu app de autenticación. Cierra la app y vuelve a abrirla.' using errcode = '42501';
   end if;
 end;
 $$;
@@ -1398,8 +1389,7 @@ $$;
 create or replace function private.foto_por_borrar(p_ruta text)
 returns boolean language sql stable security definer set search_path = ''
 as $$
-  select private.sesion_viva() and private.con_segundo_factor()
-     and exists (select 1 from private.superadmins s where s.user_id = auth.uid())
+  select private.sesion_viva() and exists (select 1 from private.superadmins s where s.user_id = auth.uid())
      and exists (select 1 from private.haciendas_eliminadas e where e.id::text = (storage.foldername(p_ruta))[1])
 $$;
 
