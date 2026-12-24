@@ -623,6 +623,126 @@ end;
 $$;
 reset role;
 
+-- ---- Eliminar una hacienda --------------------------------------------
+-- a1 tiene de todo: ganado, dinero, historial, invitaciones, fotos y un empleado (c3)
+insert into storage.objects (bucket_id, name) values
+  ('fotos', '00000000-0000-4000-8000-0000000000a1/animals/00000000-0000-4000-8000-00000000a101/borrar.jpg');
+select set_config('storage.allow_delete_query', 'true', true);   -- Supabase no deja borrar fotos por SQL sin esto
+
+-- Ni la dueña de otra hacienda ni un extraño pueden
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d4","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare
+  v_orden text;
+  n integer;
+begin
+  foreach v_orden in array array[
+    'select public.admin_eliminar_hacienda(''00000000-0000-4000-8000-0000000000a1'', ''Hacienda de prueba'')',
+    'select public.admin_fotos_eliminadas()', 'select * from private.haciendas_eliminadas',
+    'insert into private.haciendas_eliminadas (id) values (''00000000-0000-4000-8000-0000000000a1'')'] loop
+    begin
+      execute v_orden;
+      raise exception 'FALLA: un dueño pudo hacer: %', v_orden;
+    exception when insufficient_privilege then null; end;
+  end loop;
+end;
+$$;
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare
+  v_nombre text;
+  n integer;
+begin
+  select nombre into v_nombre from public.admin_haciendas() where id = '00000000-0000-4000-8000-0000000000a1';
+  begin
+    perform public.admin_eliminar_hacienda('00000000-0000-4000-8000-0000000000a1', 'Otro nombre');
+    raise exception 'FALLA: borró con el nombre equivocado';
+  exception when raise_exception then if sqlerrm like 'FALLA%' then raise; end if; end;
+  begin
+    perform public.admin_eliminar_hacienda('00000000-0000-4000-8000-0000000000a1', null);
+    raise exception 'FALLA: borró sin nombre';
+  exception when raise_exception then if sqlerrm like 'FALLA%' then raise; end if; end;
+  -- Antes de eliminarla, el superadmin no puede borrar sus fotos
+  perform set_config('storage.operation', 'storage.object.delete_many', true);
+  delete from storage.objects where bucket_id = 'fotos';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALLA: el superadmin borró fotos de una hacienda viva'; end if;
+
+  perform public.admin_eliminar_hacienda('00000000-0000-4000-8000-0000000000a1', v_nombre);
+
+  if exists (select 1 from public.admin_haciendas() where id = '00000000-0000-4000-8000-0000000000a1') then
+    raise exception 'FALLA: la hacienda sigue en la lista';
+  end if;
+  begin
+    perform public.admin_eliminar_hacienda('00000000-0000-4000-8000-0000000000a1', v_nombre);
+    raise exception 'FALLA: la borró dos veces';
+  exception when raise_exception then if sqlerrm like 'FALLA%' then raise; end if; end;
+
+  -- Fotos: salen en la lista solo las de esa hacienda, no se pueden ver y sí borrar
+  if not exists (select 1 from public.admin_fotos_eliminadas())
+     or exists (select 1 from public.admin_fotos_eliminadas() f where f not like '00000000-0000-4000-8000-0000000000a1/%') then
+    raise exception 'FALLA: la lista de fotos por borrar está mal';
+  end if;
+  perform set_config('storage.operation', 'storage.object.get_authenticated', true);
+  if exists (select 1 from storage.objects where bucket_id = 'fotos') then raise exception 'FALLA: el superadmin puede abrir fotos'; end if;
+  perform set_config('storage.operation', 'storage.object.list', true);
+  if exists (select 1 from storage.objects where bucket_id = 'fotos') then raise exception 'FALLA: el superadmin puede listar fotos'; end if;
+  perform set_config('storage.operation', 'storage.object.delete_many', true);
+  delete from storage.objects where bucket_id = 'fotos';
+  if exists (select 1 from public.admin_fotos_eliminadas()) then raise exception 'FALLA: quedaron fotos'; end if;
+  perform set_config('storage.operation', '', true);
+end;
+$$;
+reset role;
+
+-- No queda nada suyo en ninguna tabla, y lo de las demás sigue igual
+do $$
+declare
+  t record;
+  n integer;
+begin
+  for t in select c.table_schema, c.table_name from information_schema.columns c
+           join information_schema.tables x using (table_schema, table_name)
+           where c.column_name = 'hacienda_id' and c.table_schema in ('public', 'private') and x.table_type = 'BASE TABLE' loop
+    execute format('select count(*) from %I.%I where hacienda_id = %L', t.table_schema, t.table_name, '00000000-0000-4000-8000-0000000000a1') into n;
+    if n <> 0 then raise exception 'FALLA: quedaron % filas en %', n, t.table_name; end if;
+  end loop;
+  if exists (select 1 from auth.users where id in ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000c3')) then
+    raise exception 'FALLA: quedaron las cuentas de la hacienda eliminada';
+  end if;
+  if not exists (select 1 from public.animals where id = '00000000-0000-4000-8000-00000000d401')
+     or not exists (select 1 from auth.users where id = '00000000-0000-4000-8000-0000000000d4')
+     or not exists (select 1 from storage.objects where name like '%/ajena.jpg')
+     or not exists (select 1 from public.haciendas where id = '00000000-0000-4000-8000-0000000000f6')
+     or not exists (select 1 from auth.users where id = '00000000-0000-4000-8000-0000000000e5') then
+    raise exception 'FALLA: se borró algo de otra hacienda';
+  end if;
+end;
+$$;
+
+-- Un teléfono que la tenía, con el permiso que le quedaba, ya no sube nada
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+begin
+  if exists (select 1 from public.mi_acceso()) then raise exception 'FALLA: sigue entrando a una hacienda eliminada'; end if;
+  begin
+    insert into public.animals (hacienda_id, name, category) values ('00000000-0000-4000-8000-0000000000a1', 'Tarde', 'vaca');
+    raise exception 'FALLA: subió datos a una hacienda eliminada';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into storage.objects (bucket_id, name) values ('fotos', '00000000-0000-4000-8000-0000000000a1/animals/x/tarde.jpg');
+    raise exception 'FALLA: subió una foto a una hacienda eliminada';
+  exception when insufficient_privilege then null; end;
+  if not public.hacienda_eliminada('00000000-0000-4000-8000-0000000000a1') then raise exception 'FALLA: no avisa que se eliminó'; end if;
+end;
+$$;
+reset role;
+
 -- ---- Sin sesión (anon) ------------------------------------------------
 set local role anon;
 do $$
@@ -643,6 +763,13 @@ begin
     perform public.solicitar_hacienda('X', 'Y', '0999999999');
     raise exception 'FALLA: sin sesión se pide una hacienda';
   exception when insufficient_privilege then null; end;
+  begin
+    perform public.admin_eliminar_hacienda('00000000-0000-4000-8000-0000000000d4', 'Otra hacienda');
+    raise exception 'FALLA: sin sesión se elimina una hacienda';
+  exception when insufficient_privilege then null; end;
+  if not public.hacienda_eliminada('00000000-0000-4000-8000-0000000000a1') or public.hacienda_eliminada('00000000-0000-4000-8000-0000000000d4') then
+    raise exception 'FALLA: hacienda_eliminada contesta mal';
+  end if;
 end;
 $$;
 reset role;

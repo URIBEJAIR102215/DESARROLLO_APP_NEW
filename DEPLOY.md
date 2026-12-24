@@ -219,6 +219,8 @@ Queda con ícono propio y abre a pantalla completa, sin barra del navegador.
   `mi_registro()`, y sin esa función un correo sin hacienda ve un error. La versión anterior de la app sigue funcionando con el esquema nuevo.
 - **Al publicar la versión con historial de cambios:** corre `supabase/schema.sql` **antes** de fusionar. Agrega el historial, la lista
   de fotos sin uso y el corte inmediato de sesiones cerradas. La versión anterior de la app sigue funcionando con el esquema nuevo.
+- **Al publicar la versión con Eliminar hacienda:** corre `supabase/schema.sql` **antes** de fusionar. Sin eso, el botón Eliminar da un error y no
+  borra nada. La versión anterior de la app sigue funcionando con el esquema nuevo.
 
 ## 7. Si algo sale mal
 

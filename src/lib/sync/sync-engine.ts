@@ -1,4 +1,4 @@
-import { getCuenta, guardarCuenta, type Acceso } from "@/lib/auth/session";
+import { getCuenta, guardarCuenta, type Acceso, type Cuenta } from "@/lib/auth/session";
 import type { Registro } from "./solicitud-hacienda";
 import { getDB, type GanaderiaDB } from "@/lib/db/dexie";
 import { enqueue, igual, isLocalPhotoRef, LOCAL_PHOTO_PREFIX, tomar } from "@/lib/db/repository";
@@ -17,6 +17,8 @@ export interface SyncBackend extends Lectora {
   getUserId(): Promise<string | null>;
   /** Rol y hacienda de quien tiene la sesión, según el servidor. null = sin hacienda. */
   miAcceso(): Promise<Acceso | null>;
+  /** true si el superadmin borró esa hacienda. Contesta aunque la cuenta ya no exista. */
+  haciendaEliminada(id: string): Promise<boolean>;
   /** Para quien no está en ninguna hacienda: si es el superadmin y cómo va su solicitud de dueño. */
   miRegistro(): Promise<Registro>;
   /** Siguiente página de una tabla, en orden, después de la marca. */
@@ -198,6 +200,13 @@ export async function detenerSync() {
   };
 }
 
+/** No borra nada del teléfono: la app se bloquea y la persona decide al salir. */
+function marcarEliminada(cuenta: Cuenta, seguir: () => void): SyncRunResult {
+  seguir();
+  guardarCuenta({ ...cuenta, sesion_cerrada: undefined, activo: false, suspendida: false, eliminada: true });
+  return { state: "sin_acceso" };
+}
+
 async function doSync(backend: SyncBackend | null, db: GanaderiaDB): Promise<SyncRunResult> {
   if (isOffline()) return { state: "sin_internet" };
   if (!backend) return { state: "sin_configurar" };
@@ -208,6 +217,9 @@ async function doSync(backend: SyncBackend | null, db: GanaderiaDB): Promise<Syn
   const userId = await backend.getUserId();
   seguir();
   if (userId !== cuenta.user_id) {
+    // Al borrar una hacienda se borran también sus cuentas: no es una sesión vencida
+    if (!userId && (await backend.haciendaEliminada(cuenta.hacienda_id))) return marcarEliminada(cuenta, seguir);
+    seguir();
     // La nube confirmó que la sesión ya no vale: la app se bloquea hasta entrar otra vez. No se borra nada.
     if (!userId) guardarCuenta({ ...cuenta, sesion_cerrada: true });
     return { state: "sin_sesion" };
@@ -216,13 +228,15 @@ async function doSync(backend: SyncBackend | null, db: GanaderiaDB): Promise<Syn
   // Antes de mover un solo dato: ¿sigue activo y con qué rol?
   const acceso = await backend.miAcceso();
   seguir();
+  if (!acceso && (await backend.haciendaEliminada(cuenta.hacienda_id))) return marcarEliminada(cuenta, seguir);
+  seguir();
   if (!acceso?.activo || acceso.hacienda_id !== cuenta.hacienda_id) {
     guardarCuenta({ ...cuenta, sesion_cerrada: undefined, activo: false, suspendida: acceso?.suspendida ?? false });
     return { state: "sin_acceso" };
   }
   if (acceso.rol !== "dueno" && cuenta.rol === "dueno") await borrarFinanzas(db);
   seguir();
-  guardarCuenta({ ...cuenta, ...acceso, sesion_cerrada: undefined, verificado_at: nowISO() });
+  guardarCuenta({ ...cuenta, ...acceso, sesion_cerrada: undefined, eliminada: undefined, verificado_at: nowISO() });
 
   // Primero bajar: así no se vuelve a subir un animal que el dueño ya borró
   await descargarTodo(db, backend, acceso.rol, seguir);

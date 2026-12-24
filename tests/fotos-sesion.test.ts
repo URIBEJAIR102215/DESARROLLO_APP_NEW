@@ -99,6 +99,17 @@ describe("sesión cerrada desde otro teléfono", () => {
     expect(nube.tabla("animals").size).toBe(1);
   });
 
+  it("si el superadmin borró la hacienda lo dice, y no borra nada del teléfono", async () => {
+    await luna();
+    nube.cerradas.add(DUENO.user_id); // su cuenta también se borró
+    nube.eliminadas.add(DUENO.hacienda_id);
+    expect(await sync()).toEqual({ state: "sin_acceso" });
+    expect(getCuenta()).toMatchObject({ activo: false, eliminada: true });
+    expect(getCuenta()!.sesion_cerrada).toBeUndefined();
+    expect(await db.animals.count()).toBe(1);
+    expect(nube.tabla("animals").size).toBe(0);
+  });
+
   const conRespuesta = async (responder: () => Response | Promise<Response>) => {
     const sesion = {
       access_token: `${btoa('{"alg":"HS256"}')}.${btoa(JSON.stringify({ sub: DUENO.user_id, exp: 9999999999 }))}.x`,

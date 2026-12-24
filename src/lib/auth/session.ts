@@ -18,6 +18,8 @@ export interface Acceso {
   activo: boolean;
   /** La suspendió el superadmin: no entra nadie de la hacienda (activo también es false) */
   suspendida?: boolean;
+  /** El superadmin borró la hacienda entera: lo de este teléfono ya no se puede subir */
+  eliminada?: boolean;
 }
 
 /** Cuenta que administra la app. No tiene hacienda ni datos guardados en el teléfono. */
@@ -125,10 +127,11 @@ export function getRol(): Rol {
 }
 
 /** Qué se abre al entrar a la app: con la nube conectada, siempre hay que tener cuenta. Es una guía para la persona: los permisos los pone la nube. */
-export function getAcceso(): "abierto" | "entrar" | "cerrada" | "desactivado" | "suspendida" | "superadmin" {
+export function getAcceso(): "abierto" | "entrar" | "cerrada" | "desactivado" | "suspendida" | "eliminada" | "superadmin" {
   if (!isSupabaseConfigured()) return "abierto";
   const cuenta = getCuenta();
   if (cuenta) {
+    if (cuenta.eliminada) return "eliminada";
     if (!cuenta.activo) return cuenta.suspendida ? "suspendida" : "desactivado";
     return cuenta.sesion_cerrada ? "cerrada" : "abierto";
   }

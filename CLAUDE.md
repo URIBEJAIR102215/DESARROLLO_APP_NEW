@@ -73,8 +73,10 @@ en el teléfono** y abran sin internet.
 6a. **Roles:** `dueno` y `empleado` (en pantalla se dice siempre "colaborador"; en el código y la base sigue `empleado`). El dinero va en tablas aparte (`TABLAS_FINANCIERAS`) que un empleado nunca guarda
    ni descarga. Cada cuenta tiene su propia base Dexie. Detalle en `docs/PLAN_ROLES_Y_MEJORAS.md`.
 6f. **Superadmin:** cuenta aparte (`private.superadmins`, se da solo con `private.hacer_superadmin` en el SQL Editor). Acepta o rechaza
-   solicitudes de dueño, suspende haciendas y limpia correos sin uso. Nunca ve ganado, fotos, leche ni dinero, y no guarda nada en
+   solicitudes de dueño, suspende o elimina haciendas y limpia correos sin uso. Nunca ve ganado, fotos, leche ni dinero, y no guarda nada en
    Dexie. Todo pasa por funciones `admin_*` que comprueban el rol por dentro. La suspensión se aplica en `private.mi_hacienda()` y `mi_rol()`.
+   **Eliminar** (`admin_eliminar_hacienda`) borra todo, también las cuentas, y no se deshace: pide escribir el nombre. Las fotos se borran después con la API de
+   Storage. Si una tabla nueva tiene `hacienda_id`, va en esa función. El teléfono que la tenía se bloquea (`eliminada`) y borra lo suyo solo al tocar el botón.
 6b. **Leche:** un registro por día (`registros_leche`) y precio por litro en `precios_leche` (se precarga con el último). El empleado anota los litros;
    el dueño no registra: pone el precio y ve el mes,
    foto de evidencia. Excel aparte con una hoja por mes.

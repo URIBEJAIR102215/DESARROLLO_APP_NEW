@@ -48,6 +48,11 @@ export function createSupabaseBackend(supabase: SupabaseClient | null = getSupab
       wrap(error);
       return (data as Acceso[] | null)?.[0] ?? null;
     },
+    async haciendaEliminada(id) {
+      const { data, error } = await supabase.rpc("hacienda_eliminada", { p_hacienda: id });
+      if (error && esSinSenal(error)) throw new NetworkError(error.message);
+      return !error && data === true; // ante la duda no se le dice a nadie que perdió su hacienda
+    },
     async miRegistro() {
       const { data, error } = await supabase.rpc("mi_registro");
       wrap(error);

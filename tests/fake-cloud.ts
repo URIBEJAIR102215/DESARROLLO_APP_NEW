@@ -26,6 +26,8 @@ export class Nube {
   fotos = new Set<string>();
   /** Sesiones cerradas desde otro teléfono */
   cerradas = new Set<string>();
+  /** Haciendas que borró el superadmin */
+  eliminadas = new Set<string>();
   accesos = new Map<string, Acceso | null>([[DUENO.user_id, DUENO], [EMPLEADO.user_id, EMPLEADO]]);
   registros = new Map<string, Registro>();
   llamadas: string[] = [];
@@ -57,6 +59,7 @@ export class Nube {
     return {
       getUserId: async () => (this.cerradas.has(cuenta.user_id) ? null : cuenta.user_id),
       miAcceso: async () => (pedir("acceso"), this.accesos.get(cuenta.user_id) ?? null),
+      haciendaEliminada: async (id) => (pedir("eliminada"), this.eliminadas.has(id)),
       miRegistro: async () => (pedir("registro"), this.registros.get(cuenta.user_id) ?? { superadmin: false, solicitud: null }),
       descargar: async (t, desde) => {
         pedir(`bajar:${t}`, t);
