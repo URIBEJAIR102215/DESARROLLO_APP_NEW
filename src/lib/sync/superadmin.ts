@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nube, revisar } from "./empleados";
 import type { Solicitud } from "./solicitud-hacienda";
+import { PHOTO_BUCKET } from "./supabase-client";
 
 export interface SolicitudRecibida extends Solicitud {
   id: string;
@@ -62,6 +63,39 @@ export async function resolverSolicitud(id: string, aprobar: boolean, motivo = "
 export async function suspenderHacienda(id: string, suspender: boolean, cliente?: SupabaseClient) {
   const { error } = await nube(cliente).rpc("admin_suspender_hacienda", { p_hacienda: id, p_suspender: suspender });
   revisar(error);
+}
+
+/** Para comparar lo que escribió la persona: no importan mayúsculas, tildes ni espacios de más. */
+const simple = (t: string) =>
+  t.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
+export const mismoNombre = (escrito: string, nombre: string) => simple(escrito) !== "" && simple(escrito) === simple(nombre);
+
+/**
+ * Borra la hacienda con todos sus datos y cuentas. NO SE PUEDE DESHACER. `escrito`
+ * es el nombre que la persona escribió para confirmar.
+ * Devuelve false si quedaron fotos por borrar (se cortó la señal): el panel sigue al abrirse.
+ */
+export async function eliminarHacienda(h: Pick<HaciendaResumen, "id" | "nombre">, escrito: string, cliente?: SupabaseClient): Promise<boolean> {
+  if (!mismoNombre(escrito, h.nombre)) throw new Error("Escribe el nombre de la hacienda tal como sale arriba.");
+  const { error } = await nube(cliente).rpc("admin_eliminar_hacienda", { p_hacienda: h.id, p_nombre: h.nombre });
+  revisar(error);
+  // Los datos ya se borraron: un fallo con las fotos no es un fallo de todo
+  return borrarFotosEliminadas(cliente).catch(() => false);
+}
+
+/** Tandas de 100 fotos por vez */
+const TANDAS = 50;
+
+/** Borra de la nube las fotos de haciendas ya eliminadas. true = no queda ninguna. */
+export async function borrarFotosEliminadas(cliente?: SupabaseClient): Promise<boolean> {
+  for (let i = 0; i < TANDAS; i++) {
+    const rutas = await lista<string>("admin_fotos_eliminadas", cliente);
+    if (rutas.length === 0) return true;
+    const { data, error } = await nube(cliente).storage.from(PHOTO_BUCKET).remove(rutas);
+    revisar(error);
+    if (!data?.length) return false; // Storage no da error si no borró nada
+  }
+  return false;
 }
 
 /** Borra solo los de esta lista que sigan sin uso. Devuelve cuántos borró. */

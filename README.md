@@ -108,7 +108,9 @@ Necesita Supabase conectado y un correo con el permiso (`DEPLOY.md`, paso 1.6).
 2. En otro teléfono toca **Entrar como administrador** (el link debajo de los dos botones) con el correo del superadmin. En **Solicitudes**, recházala con un motivo. La persona toca **Comprobar**, lee el motivo y puede
    enviarla otra vez. Acéptala: al comprobar, entra a su hacienda.
 3. En **Haciendas** suspende esa hacienda: al dueño y a sus empleados se les bloquea la app. Reactívala y todo sigue igual.
-4. En **Correos** salen los que nunca escribieron su código (1 día) o llevan 7 días sin hacienda. Se borran con un botón.
+4. **Eliminar** borra la hacienda con todo lo suyo y no se puede deshacer: hay que escribir su nombre. Pruébalo solo con una hacienda de prueba.
+   Al abrir la app con señal, los teléfonos que la tenían avisan que se eliminó y ofrecen borrar lo que quedó ahí.
+5. En **Correos** salen los que nunca escribieron su código (1 día) o llevan 7 días sin hacienda. Se borran con un botón.
 
 ## Cómo probar el teléfono perdido, el historial y las fotos
 

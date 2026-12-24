@@ -34,10 +34,13 @@ export function RegistroLeche() {
     setSaved(null);
     setError(null);
     setPhoto(null);
+    setLiters("");
+    setNotes(null);
     const r = d ? await milkForDate(d) : undefined;
     if (pedido.current !== d) return; // ya eligió otro día mientras se leía este
-    setLiters(paraCampo(r?.liters));
-    setNotes(r?.notes ?? null);
+    // En un teléfono lento la persona pudo escribir mientras se leía: lo suyo no se pisa
+    setLiters((v) => v || paraCampo(r?.liters));
+    setNotes((v) => v ?? r?.notes ?? null);
   }
 
   async function save() {

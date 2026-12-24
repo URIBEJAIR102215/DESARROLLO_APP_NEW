@@ -7,6 +7,7 @@ import { nombreHacienda } from "@/lib/auth/hacienda";
 import { useAcceso, useCuenta } from "@/lib/auth/session";
 import { AccessPanel } from "./access-panel";
 import { AdminPanel } from "./admin-panel";
+import { HaciendaEliminada } from "./hacienda-eliminada";
 import { PedirNombreHacienda } from "./nombre-hacienda";
 import { SessionPanel } from "./session-panel";
 
@@ -33,7 +34,9 @@ export function AccessGate({ children }: { children: React.ReactNode }) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 bg-cal px-4 pb-8 pt-[max(2.5rem,env(safe-area-inset-top))]">
       <h1 className="text-3xl font-extrabold">Mi Ganado</h1>
-      {acceso === "desactivado" || acceso === "suspendida" ? (
+      {acceso === "eliminada" ? (
+        <HaciendaEliminada />
+      ) : acceso === "desactivado" || acceso === "suspendida" ? (
         <>
           <p className="rounded-2xl bg-alerta-100 p-4 text-base font-semibold text-alerta-900">
             {acceso === "suspendida"

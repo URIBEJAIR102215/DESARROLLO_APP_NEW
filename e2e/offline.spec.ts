@@ -240,8 +240,29 @@ test.describe("sin internet", () => {
     await expect(page.getByRole("dialog", { name: "Guardado" })).toContainText("15 litros");
     await page.getByRole("dialog", { name: "Guardado" }).getByRole("button", { name: "OK" }).click();
     await expect(page.getByRole("dialog", { name: "Guardado" })).toHaveCount(0);
+    // Con la tabla ocupada (teléfono lento), lo que se escribe tras cambiar de día no se borra
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((listo) => {
+        const q = indexedDB.open("gestion-ganadera-b2");
+        q.onsuccess = () => listo(q.result);
+      });
+      const tx = db.transaction("registros_leche", "readwrite");
+      const tabla = tx.objectStore("registros_leche");
+      const fin = performance.now() + 700;
+      const seguir = () => {
+        if (performance.now() < fin) tabla.count().onsuccess = seguir;
+      };
+      seguir();
+      tx.oncomplete = () => {
+        db.close();
+        document.body.dataset.tablaLibre = "si";
+      };
+    });
     await page.fill("#fleche", fechaLocal(-1));
     await page.fill("#litros", "10");
+    await expect(page.locator("body")).toHaveAttribute("data-tabla-libre", "si");
+    await page.waitForTimeout(300);
+    await expect(page.locator("#litros")).toHaveValue("10");
     await page.getByRole("button", { name: "Guardar leche" }).click();
     await expect(page.getByRole("dialog", { name: "Guardado" })).toContainText("10 litros");
     await page.getByRole("dialog", { name: "Guardado" }).getByRole("button", { name: "Cerrar" }).click();

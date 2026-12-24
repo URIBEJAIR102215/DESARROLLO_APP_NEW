@@ -17,7 +17,7 @@
 --     filas, no columnas.
 --   * Nadie se vuelve 'dueno' solo: pide su hacienda en la app y el superadmin
 --     la acepta (o se crea aquí con private.crear_hacienda).
---   * El superadmin acepta dueños y suspende haciendas, pero no lee ganado,
+--   * El superadmin acepta dueños, suspende y elimina haciendas, pero no lee ganado,
 --     fotos, leche ni dinero. Ese permiso se da solo desde el SQL Editor (ver
 --     private.hacer_superadmin).
 --
@@ -129,6 +129,15 @@ create table if not exists private.superadmins (
 );
 alter table private.superadmins enable row level security;
 revoke all on private.superadmins from public, anon, authenticated;
+
+-- Haciendas que el superadmin eliminó. Queda solo su id, sin nombre ni datos: sirve para
+-- avisar a los teléfonos que la tenían y para terminar de borrar sus fotos de Storage.
+create table if not exists private.haciendas_eliminadas (
+  id            uuid primary key,
+  eliminada_at  timestamptz not null default now()
+);
+alter table private.haciendas_eliminadas enable row level security;
+revoke all on private.haciendas_eliminadas from public, anon, authenticated;
 
 -- Pedidos para ser dueño. La app no toca esta tabla: todo pasa por funciones.
 create table if not exists public.solicitudes_hacienda (
@@ -694,6 +703,9 @@ create or replace function private.anotar_borrado()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
+  if exists (select 1 from private.haciendas_eliminadas e where e.id = old.hacienda_id) then
+    return old;   -- se está borrando la hacienda entera
+  end if;
   insert into public.registros_borrados (tabla, registro_id, hacienda_id)
   values (tg_table_name, old.id, old.hacienda_id)
   on conflict (tabla, registro_id) do update set borrado_at = now();
@@ -738,6 +750,9 @@ begin
     where o.value is distinct from n.value and o.key <> all (v_fuera);
     if v_antes is null then return null; end if;
   elsif tg_op = 'DELETE' then
+    if exists (select 1 from private.haciendas_eliminadas e where e.id = old.hacienda_id) then
+      return null;   -- se está borrando la hacienda entera
+    end if;
     v_antes = jsonb_strip_nulls(v_fila - v_fuera);
   end if;
 
@@ -1300,6 +1315,75 @@ begin
 end;
 $$;
 
+-- Borra una hacienda con todo lo suyo y las cuentas de su gente. NO SE PUEDE DESHACER.
+-- Todo pasa junto o no pasa nada. p_nombre es el que vio el superadmin en pantalla: si
+-- no coincide, no se borra. Las fotos se borran después con la API de Storage (abajo).
+-- OJO: si una tabla nueva tiene hacienda_id, va también aquí; si falta, no deja borrar.
+create or replace function public.admin_eliminar_hacienda(p_hacienda uuid, p_nombre text)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_nombre text;
+  v_gente uuid[];
+  t text;
+begin
+  perform private.exigir_superadmin();
+  -- Con la fila tomada, un teléfono que esté subiendo algo espera y luego recibe un error
+  select h.nombre into v_nombre from public.haciendas h where h.id = p_hacienda for update;
+  if not found then raise exception 'La hacienda ya no existe'; end if;
+  if p_nombre is distinct from v_nombre then
+    raise exception 'El nombre no coincide: actualiza la lista y vuelve a intentarlo';
+  end if;
+  -- El id de la hacienda es el de quien la abrió, aunque ya no tenga perfil
+  select array_agg(p.user_id) into v_gente from public.perfiles p where p.hacienda_id = p_hacienda;
+  v_gente := array_append(v_gente, p_hacienda);
+
+  insert into private.haciendas_eliminadas (id) values (p_hacienda) on conflict (id) do nothing;
+  -- Primero lo que depende de otros. Desde aquí los triggers ya no anotan estos borrados.
+  foreach t in array array['solicitudes_baja', 'costos_salud', 'expenses', 'weight_records', 'reproductive_events', 'health_records',
+                           'precios_productos_salud', 'productos_salud', 'animals', 'milk_records', 'registros_leche', 'precios_leche',
+                           'finanzas_leche', 'invitaciones_hacienda', 'historial', 'registros_borrados', 'perfiles']
+  loop
+    execute format('delete from public.%I where hacienda_id = $1', t) using p_hacienda;
+  end loop;
+  delete from public.haciendas where id = p_hacienda;
+  -- Sus correos quedan libres: si vuelven, entran como personas nuevas
+  delete from auth.users u
+    where u.id = any (v_gente)
+      and not exists (select 1 from public.perfiles p where p.user_id = u.id)
+      and not exists (select 1 from private.superadmins s where s.user_id = u.id);
+end;
+$$;
+
+-- Fotos que quedan de haciendas eliminadas: solo sus rutas, para borrarlas por tandas.
+-- Si se corta la señal a la mitad, el panel sigue con las que falten al abrirse.
+create or replace function public.admin_fotos_eliminadas()
+returns setof text language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  perform private.exigir_superadmin();
+  return query
+    select o.name from storage.objects o
+    where o.bucket_id = 'fotos'
+      and (storage.foldername(o.name))[1] in (select e.id::text from private.haciendas_eliminadas e)
+    order by o.name limit 100;
+end;
+$$;
+
+-- Para la política de Storage: solo el superadmin, y solo fotos de una hacienda ya eliminada
+create or replace function private.foto_por_borrar(p_ruta text)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select private.sesion_viva() and exists (select 1 from private.superadmins s where s.user_id = auth.uid())
+     and exists (select 1 from private.haciendas_eliminadas e where e.id::text = (storage.foldername(p_ruta))[1])
+$$;
+
+-- Le contesta al teléfono que tenía esa hacienda. La puede llamar sin sesión, porque su
+-- cuenta ya no existe: solo dice sí o no sobre un id que nadie puede adivinar.
+create or replace function public.hacienda_eliminada(p_hacienda uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from private.haciendas_eliminadas e where e.id = p_hacienda) $$;
+
 -- Correos que ocupan espacio sin usar la app: los que pidieron código y no lo
 -- confirmaron en 1 día, y los que entraron pero llevan 7 días sin hacienda ni
 -- pedido pendiente. Nunca un dueño, un empleado (ni desactivado) o un superadmin.
@@ -1456,21 +1540,24 @@ create policy solicitudes_baja_crear on public.solicitudes_baja for insert to au
 revoke all on public.animal_expense_totals from anon, authenticated;
 grant select on public.animal_expense_totals to authenticated;
 
--- Funciones: las internas no se pueden llamar, salvo las dos que usan las políticas
+-- Funciones: las internas no se pueden llamar, salvo las tres que usan las políticas
 revoke all on all functions in schema private from public, anon, authenticated;
-grant execute on function private.mi_hacienda(), private.mi_rol() to authenticated;
+grant execute on function private.mi_hacienda(), private.mi_rol(), private.foto_por_borrar(text) to authenticated;
 revoke all on function public.set_updated_at() from public, anon, authenticated;
 revoke all on function public.mi_acceso(), public.crear_invitacion(text), public.aceptar_invitacion(text),
   public.resolver_solicitud_baja(uuid, boolean, text, boolean), public.cerrar_mes_leche(date),
   public.mi_registro(), public.solicitar_hacienda(text, text, text), public.admin_solicitudes(),
   public.admin_resolver_solicitud(uuid, boolean, text), public.admin_haciendas(), public.admin_suspender_hacienda(uuid, boolean),
-  public.admin_correos_sin_uso(), public.admin_borrar_correos(uuid[]), public.fotos_sin_uso() from public, anon;
+  public.admin_correos_sin_uso(), public.admin_borrar_correos(uuid[]), public.fotos_sin_uso(),
+  public.admin_eliminar_hacienda(uuid, text), public.admin_fotos_eliminadas(), public.hacienda_eliminada(uuid) from public, anon;
 grant execute on function public.mi_acceso(), public.crear_invitacion(text), public.aceptar_invitacion(text),
   public.resolver_solicitud_baja(uuid, boolean, text, boolean), public.cerrar_mes_leche(date),
   public.mi_registro(), public.solicitar_hacienda(text, text, text), public.fotos_sin_uso() to authenticated;
 -- Las puede llamar cualquiera con sesión, pero cada una comprueba por dentro que sea el superadmin
 grant execute on function public.admin_solicitudes(), public.admin_resolver_solicitud(uuid, boolean, text), public.admin_haciendas(),
-  public.admin_suspender_hacienda(uuid, boolean), public.admin_correos_sin_uso(), public.admin_borrar_correos(uuid[]) to authenticated;
+  public.admin_suspender_hacienda(uuid, boolean), public.admin_correos_sin_uso(), public.admin_borrar_correos(uuid[]),
+  public.admin_eliminar_hacienda(uuid, text), public.admin_fotos_eliminadas() to authenticated;
+grant execute on function public.hacienda_eliminada(uuid) to anon, authenticated;
 
 -- =====================================================================
 -- 13. STORAGE: bucket privado para fotos
@@ -1505,5 +1592,16 @@ drop policy if exists "fotos_borrar" on storage.objects;
 create policy "fotos_borrar" on storage.objects for delete to authenticated
   using (bucket_id = 'fotos' and (storage.foldername(name))[1] = (select private.mi_hacienda())::text
          and (select private.mi_rol()) = 'dueno');
+
+-- El superadmin termina de borrar las fotos de una hacienda eliminada. Storage pide
+-- también permiso de lectura para borrar: se da solo para esa operación, así que no
+-- puede abrir, listar ni descargar ninguna foto.
+drop policy if exists "fotos_eliminadas_ver" on storage.objects;
+create policy "fotos_eliminadas_ver" on storage.objects for select to authenticated
+  using (bucket_id = 'fotos' and storage.allow_only_operation('storage.object.delete_many') and private.foto_por_borrar(name));
+
+drop policy if exists "fotos_eliminadas_borrar" on storage.objects;
+create policy "fotos_eliminadas_borrar" on storage.objects for delete to authenticated
+  using (bucket_id = 'fotos' and storage.allow_only_operation('storage.object.delete_many') and private.foto_por_borrar(name));
 
 commit;
