@@ -19,4 +19,10 @@ describe("mensajes de error para el usuario", () => {
     expect(mensajeAuth({ message: "captcha protection: request disallowed", code: "captcha_failed", status: 400 })).toMatch(/casilla/);
     expect(mensajeAuth({ message: "Database error saving new user", status: 500 })).not.toMatch(/Database/);
   });
+
+  it("solo dice que no hay señal cuando el servidor no contestó", () => {
+    expect(mensajeAuth({ message: "Load failed", name: "AuthRetryableFetchError", status: 0 })).toMatch(/señal/);
+    expect(mensajeAuth({ message: "captcha protection: request disallowed (timeout-or-duplicate)", code: "captcha_failed", status: 400 })).toMatch(/casilla/);
+    expect(mensajeAuth({ message: "context deadline exceeded", name: "AuthRetryableFetchError", status: 504 })).toMatch(/tardó demasiado/);
+  });
 });
