@@ -53,6 +53,9 @@ export function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (t: 
         id = t.render(caja.current, {
           sitekey: siteKey,
           language: "es",
+          theme: "light",
+          // Del mismo ancho que los campos. Cloudflare no la hace de menos de 300 px
+          size: caja.current.clientWidth < 300 ? "compact" : "flexible",
           callback: (token: string) => aviso.current(token),
           "expired-callback": () => aviso.current(null),
           "error-callback": () => aviso.current(null),
@@ -65,5 +68,5 @@ export function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (t: 
     };
   }, [siteKey]);
 
-  return <div ref={caja} className="min-h-16" />;
+  return <div ref={caja} className="min-h-16 max-[372px]:-mx-1.5" />;
 }

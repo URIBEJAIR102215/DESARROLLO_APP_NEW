@@ -96,6 +96,24 @@ h2 {
   }
 }
 
+/*
+ * Pantallas de entrar: el autocompletado del navegador pinta los campos de celeste.
+ * Se tapa con blanco, y al tocar un campo se ve un solo borde verde.
+ */
+.acceso input:-webkit-autofill,
+.acceso input:-webkit-autofill:hover,
+.acceso input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-tinta);
+  caret-color: var(--color-tinta);
+  box-shadow: inset 0 0 0 100rem white;
+}
+.acceso input:focus-visible {
+  border-color: transparent;
+  outline-width: 2px;
+  outline-color: var(--color-pasto-700);
+  outline-offset: -1px;
+}
+
 /* Más ancho que la columna (max-w-md = 504 px con la base de 18 px): lados neutros */
 @media (min-width: 505px) {
   body {

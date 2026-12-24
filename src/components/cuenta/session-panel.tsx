@@ -66,7 +66,7 @@ function Sesion({ cuenta }: { cuenta: Cuenta }) {
   }
 
   return (
-    <section className="flex flex-col gap-3 tarjeta p-4">
+    <section className="acceso flex flex-col gap-3 tarjeta p-4">
       <p className="text-base">
         Respaldando como <strong>{cuenta.email}</strong>
         <br />
