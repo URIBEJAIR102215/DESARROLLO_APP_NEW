@@ -3,7 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { Heart, Plus } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Choice, Field, inputClass } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
@@ -46,7 +46,23 @@ export function ReproductionSection({ animalId }: { animalId: string }) {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  // Un doble toque no debe guardar dos veces: el ref frena el segundo antes de que React pinte
+  const guardando = useRef(false);
+  const [saving, setSaving] = useState(false);
+
   async function save() {
+    if (guardando.current) return;
+    guardando.current = true;
+    setSaving(true);
+    try {
+      await guardar();
+    } finally {
+      guardando.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function guardar() {
     if (!type) return setError("Elige qué pasó.");
     if (birth && birth < date) return setError("La fecha estimada de parto no puede ser antes del evento.");
     await saveRecord("reproductive_events", {
@@ -135,7 +151,9 @@ export function ReproductionSection({ animalId }: { animalId: string }) {
           <input id="nrepro" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
         </Field>
         {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
-        <Button onClick={save}>Guardar evento</Button>
+        <Button onClick={save} disabled={saving}>
+          {saving ? "Guardando…" : "Guardar evento"}
+        </Button>
       </Sheet>
     </Section>
   );

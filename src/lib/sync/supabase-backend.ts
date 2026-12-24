@@ -63,6 +63,22 @@ export function createSupabaseBackend(supabase: SupabaseClient | null = getSupab
       const { error } = await supabase.from(table).upsert(paraSubir(table, row), { onConflict: "id", ignoreDuplicates });
       wrap(error);
     },
+    async leer(table, id) {
+      const { data, error } = await supabase.from(table).select("*").eq("id", id).limit(1);
+      wrap(error);
+      return ((data ?? [])[0] as Record<string, unknown> | undefined) ?? null;
+    },
+    async actualizarSi(table, id, cambios, serverAt) {
+      // Solo entra si nadie cambió la fila desde que se leyó
+      const { data, error } = await supabase
+        .from(table)
+        .update(paraSubir(table, cambios))
+        .eq("id", id)
+        .eq("server_updated_at", serverAt)
+        .select("*");
+      wrap(error);
+      return ((data ?? [])[0] as Record<string, unknown> | undefined) ?? null;
+    },
     async remove(table, id) {
       const { error } = await supabase.from(table).delete().eq("id", id);
       wrap(error);

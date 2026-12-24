@@ -25,6 +25,17 @@ const AUTO_SYNC_MS = 60_000;
 /** Con una cuenta, cada cuánto se buscan cambios de los demás aunque no haya nada por subir. */
 const AUTO_PULL_MS = 5 * 60_000;
 
+/** true si los datos de este teléfono quedan protegidos de la limpieza automática del navegador. */
+export async function pedirGuardadoPermanente() {
+  const s = typeof navigator !== "undefined" ? navigator.storage : undefined;
+  if (!s?.persist) return false;
+  try {
+    return (await s.persisted?.()) || (await s.persist());
+  } catch {
+    return false;
+  }
+}
+
 export function SyncProvider({ children }: { children: React.ReactNode }) {
   const [online, setOnline] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -59,6 +70,12 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("offline", update);
     };
   }, [syncNow]);
+
+  // Pide que el navegador no borre los datos del teléfono aunque falte espacio.
+  // El navegador decide (en iPhone suele aceptarlo si la app está en la pantalla de inicio).
+  useEffect(() => {
+    void pedirGuardadoPermanente();
+  }, []);
 
   // Si otra pestaña cambia de cuenta, esta se recarga para no mostrar datos de la anterior
   useEffect(() => {

@@ -1,8 +1,9 @@
 import { getCuenta, guardarCuenta, type Acceso } from "@/lib/auth/session";
 import type { Registro } from "./solicitud-hacienda";
 import { getDB, type GanaderiaDB } from "@/lib/db/dexie";
-import { enqueue, isLocalPhotoRef, LOCAL_PHOTO_PREFIX } from "@/lib/db/repository";
+import { enqueue, igual, isLocalPhotoRef, LOCAL_PHOTO_PREFIX, tomar } from "@/lib/db/repository";
 import type { LocalPhoto, SyncQueueItem } from "@/lib/db/types";
+import { juntar, nombresCampos, type Lectora } from "./juntar";
 import { borrarFinanzas, descargarTodo, type Marca } from "./pull";
 
 /**
@@ -10,7 +11,7 @@ import { borrarFinanzas, descargarTodo, type Marca } from "./pull";
  * el cliente de Supabase (ver createSupabaseBackend); en pruebas se usa
  * un backend falso en memoria.
  */
-export interface SyncBackend {
+export interface SyncBackend extends Lectora {
   /** id del usuario con sesión iniciada, o null si no hay sesión. */
   getUserId(): Promise<string | null>;
   /** Rol y hacienda de quien tiene la sesión, según el servidor. null = sin hacienda. */
@@ -32,7 +33,7 @@ export type SyncRunResult =
   /** El dueño desactivó a esta persona, o la hacienda está suspendida: no se sube ni se baja nada */
   | { state: "sin_acceso" }
   | { state: "error"; message: string }
-  | { state: "ok"; uploaded: number; failed: number; waiting: number };
+  | { state: "ok"; uploaded: number; failed: number; waiting: number; conflictos?: string[] };
 
 /** Error de red: hay que cortar la corrida y reintentar luego. */
 export class NetworkError extends Error {}
@@ -88,16 +89,53 @@ async function processPhoto(db: GanaderiaDB, backend: SyncBackend, haciendaId: s
   });
 }
 
-/**
- * Devuelve true si se subió, false si la fila debe esperar (todavía
- * tiene fotos sin subir).
- */
-async function processUpsert(db: GanaderiaDB, backend: SyncBackend, item: SyncQueueItem) {
-  const row = (await db.table(item.table).get(item.record_id)) as Record<string, unknown> | undefined;
-  if (!row) return true; // se borró localmente; el delete irá en su propio item
-  if (Object.values(row).some(isLocalPhotoRef)) return false;
-  await backend.upsert(item.table, row);
-  return true;
+type Fila = Record<string, unknown>;
+
+interface Subida {
+  /** false = la fila espera a que suban sus fotos */
+  done: boolean;
+  /** Lo que se mandó desde este teléfono */
+  enviada?: Fila;
+  /** Cómo quedó la fila en la nube, si se juntó con los cambios de otros */
+  fila?: Fila;
+  /** Campos que cambió otra persona después: quedó lo suyo */
+  perdidos?: string[];
+}
+
+async function processUpsert(db: GanaderiaDB, backend: SyncBackend, item: SyncQueueItem): Promise<Subida> {
+  const row = (await db.table(item.table).get(item.record_id)) as Fila | undefined;
+  if (!row) return { done: true }; // se borró localmente; el delete irá en su propio item
+  if (Object.values(row).some(isLocalPhotoRef)) return { done: false };
+  // Fila nueva, pendiente viejo o solicitud (no se edita): se sube entera
+  if (!item.campos || item.nueva || item.table === "solicitudes_baja") {
+    await backend.upsert(item.table, row);
+    return { done: true, enviada: row };
+  }
+  const r = await juntar(backend, item, row);
+  if (!r) {
+    await backend.upsert(item.table, row); // no estaba en la nube
+    return { done: true, enviada: row };
+  }
+  return { done: true, enviada: row, ...r };
+}
+
+const AVISOS = "avisos:conflictos";
+
+/** Cambios de este teléfono que no quedaron porque otra persona cambió lo mismo después. */
+export async function leerAvisos(db: GanaderiaDB = getDB()): Promise<string[]> {
+  const v = (await db.meta.get(AVISOS))?.value;
+  return v ? (JSON.parse(v) as string[]) : [];
+}
+export const borrarAvisos = (db: GanaderiaDB = getDB()) => db.meta.delete(AVISOS);
+
+async function anotarAviso(db: GanaderiaDB, item: SyncQueueItem, fila: Fila, perdidos: string[]) {
+  const animalId = item.table === "animals" ? item.record_id : (fila.animal_id as string | undefined);
+  const animal = animalId ? await db.animals.get(animalId) : undefined;
+  const que = item.table === "registros_leche" ? `Leche del ${fila.fecha}` : (animal?.name ?? "Un registro");
+  const texto = `${que}: ${nombresCampos(perdidos)}`;
+  const lista = (await leerAvisos(db)).filter((t) => t !== texto);
+  await db.meta.put({ key: AVISOS, value: JSON.stringify([texto, ...lista].slice(0, 20)) });
+  return texto;
 }
 
 let running: Promise<SyncRunResult> | null = null;
@@ -163,13 +201,35 @@ async function doSync(backend: SyncBackend | null, db: GanaderiaDB): Promise<Syn
   return subirCola(db, backend, acceso.hacienda_id);
 }
 
-/** Saca el pendiente de la cola, salvo que la fila haya cambiado mientras subía. */
-async function terminar(db: GanaderiaDB, item: SyncQueueItem, cambios?: Partial<SyncQueueItem>) {
-  await db.transaction("rw", db.sync_queue, async () => {
+/**
+ * Saca el pendiente de la cola y deja la fila local como quedó en la nube.
+ * Si la fila cambió mientras subía, sigue pendiente, pero lo que ya subió pasa
+ * a ser su punto de partida.
+ */
+async function terminar(db: GanaderiaDB, item: SyncQueueItem, cambios?: Partial<SyncQueueItem>, subida?: Subida) {
+  const tabla = db.table(item.table);
+  await db.transaction("rw", db.sync_queue, tabla, async () => {
     const actual = await db.sync_queue.get(item.seq!);
-    if (!actual || (actual.rev ?? 0) !== (item.rev ?? 0)) return;
+    if (!actual) return;
+    if ((actual.rev ?? 0) !== (item.rev ?? 0)) {
+      const base = subida?.fila ?? subida?.enviada;
+      if (!base || actual.op !== "upsert" || !actual.campos) return;
+      const local = (await tabla.get(item.record_id)) as Fila | undefined;
+      // Lo que ganó otra persona se queda, salvo que se haya vuelto a cambiar aquí
+      const otros = (subida?.perdidos ?? []).filter((c) => local && subida?.enviada && igual(local[c], subida.enviada[c]));
+      if (local && otros.length) await tabla.put({ ...local, ...tomar(base, otros) });
+      await db.sync_queue.update(item.seq!, {
+        nueva: false,
+        antes: tomar(base, actual.campos),
+        campos: actual.campos.filter((c) => !otros.includes(c)),
+      });
+      return;
+    }
     if (cambios) await db.sync_queue.update(item.seq!, cambios);
-    else await db.sync_queue.delete(item.seq!);
+    else {
+      await db.sync_queue.delete(item.seq!);
+      if (subida?.fila) await tabla.put(subida.fila);
+    }
   });
 }
 
@@ -177,6 +237,7 @@ async function subirCola(db: GanaderiaDB, backend: SyncBackend, haciendaId: stri
   let uploaded = 0;
   let failed = 0;
   let waiting = 0;
+  const conflictos: string[] = [];
   const seqs = await db.sync_queue.orderBy("seq").primaryKeys();
 
   for (const seq of seqs) {
@@ -184,13 +245,14 @@ async function subirCola(db: GanaderiaDB, backend: SyncBackend, haciendaId: stri
     const item = await db.sync_queue.get(seq);
     if (!item) continue;
     try {
-      let done = true;
+      let r: Subida = { done: true };
       if (item.op === "photo") await processPhoto(db, backend, haciendaId, item);
       else if (item.op === "delete") await backend.remove(item.table, item.record_id);
-      else done = await processUpsert(db, backend, item);
+      else r = await processUpsert(db, backend, item);
 
-      if (done) {
-        await terminar(db, item);
+      if (r.done) {
+        await terminar(db, item, undefined, r);
+        if (r.perdidos?.length) conflictos.push(await anotarAviso(db, item, r.fila ?? r.enviada ?? {}, r.perdidos));
         uploaded++;
       } else {
         waiting++;
@@ -211,9 +273,12 @@ async function subirCola(db: GanaderiaDB, backend: SyncBackend, haciendaId: stri
   if (waiting > 0 && uploaded > 0) {
     const again = await subirCola(db, backend, haciendaId);
     if (again.state === "ok") {
-      return { state: "ok", uploaded: uploaded + again.uploaded, failed: failed + again.failed, waiting: again.waiting };
+      return {
+        state: "ok", uploaded: uploaded + again.uploaded, failed: failed + again.failed, waiting: again.waiting,
+        conflictos: [...conflictos, ...(again.conflictos ?? [])],
+      };
     }
     return again;
   }
-  return { state: "ok", uploaded, failed, waiting };
+  return { state: "ok", uploaded, failed, waiting, conflictos };
 }

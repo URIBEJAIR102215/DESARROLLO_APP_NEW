@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Baby, Bug, CalendarDays, CircleCheck, Heart, Plus, Repeat, Save, Syringe, User, Users } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { PhotoPicker } from "@/components/photo-picker";
 import { aDatos, PRODUCTO_VACIO, ProductoField, recordar, type FormProducto } from "@/components/salud/producto-field";
@@ -149,7 +149,19 @@ function SaludForm() {
     if (secondDays) setSecondDate(addToISODate(v, { days: secondDays }));
   }
 
+  // El estado "Guardando…" tarda un instante en pintarse: el ref frena un segundo toque antes
+  const enCurso = useRef(false);
   async function save() {
+    if (enCurso.current) return;
+    enCurso.current = true;
+    try {
+      await guardar();
+    } finally {
+      enCurso.current = false;
+    }
+  }
+
+  async function guardar() {
     setError(null);
     if (!category) return setError("Elige qué vas a registrar: desparasitación y vitaminas, vacuna o preñez.");
     setSaving(true);

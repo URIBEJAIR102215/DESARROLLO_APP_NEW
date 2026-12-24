@@ -21,6 +21,8 @@ function fakeBackend(opts: { failNetworkOn?: string } = {}) {
       calls.push(`upsert:${table}`);
       rows.set(`${table}/${row.id}`, row);
     },
+    leer: async () => null, // esta nube no guarda filas para leer: se suben enteras
+    actualizarSi: async () => null,
     remove: async (table, id) => {
       calls.push(`delete:${table}`);
       rows.delete(`${table}/${id}`);

@@ -75,6 +75,17 @@ export class Nube {
         if (t === "animals" && cuenta.rol === "empleado") nueva.status = vieja?.status ?? "activo";
         this.poner(t, nueva);
       },
+      leer: async (t, id) => (pedir(`leer:${t}`, t), this.tabla(t).has(id) ? { ...this.tabla(t).get(id) } : null),
+      actualizarSi: async (t, id, cambios, serverAt) => {
+        pedir(`actualizar:${t}`, t);
+        await this.alSubir(t);
+        const vieja = this.tabla(t).get(id);
+        if (!vieja || vieja.server_updated_at !== serverAt) return null;
+        const nueva: Fila = { ...vieja, ...paraSubir(t, cambios), updated_at: new Date().toISOString() };
+        if (t === "animals" && cuenta.rol === "empleado") nueva.status = vieja.status;
+        this.poner(t, nueva);
+        return { ...this.tabla(t).get(id) };
+      },
       remove: async (t, id) => (pedir(`borrar:${t}`, t), this.borrar(t, id)),
       uploadPhoto: async (ruta) => (pedir("foto"), void this.fotos.add(ruta)),
     };

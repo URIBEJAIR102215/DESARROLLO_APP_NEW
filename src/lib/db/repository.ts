@@ -22,6 +22,26 @@ export const photoIdFromRef = (ref: string) => ref.slice(LOCAL_PHOTO_PREFIX.leng
 export const newId = () => crypto.randomUUID();
 const nowISO = () => new Date().toISOString();
 
+/** Campos que no cuentan como un cambio de la persona. */
+const AUTOMATICOS = ["id", "created_at", "updated_at", "server_updated_at", "registrado_por", "actualizado_por", "hacienda_id"];
+const FECHA_HORA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
+/** Mismo valor aunque venga escrito distinto (la nube escribe las horas con +00:00). */
+export function igual(a: unknown, b: unknown) {
+  if (a == null || b == null) return a == null && b == null;
+  if (typeof a === "string" && typeof b === "string" && FECHA_HORA.test(a) && FECHA_HORA.test(b)) return Date.parse(a) === Date.parse(b);
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+export const tomar = (fila: Record<string, unknown>, campos: string[]) => Object.fromEntries(campos.map((c) => [c, fila[c] ?? null]));
+
+/** Qué cambió este teléfono en una fila, para subir solo eso. */
+export interface Cambio {
+  campos: string[];
+  antes: Record<string, unknown>;
+  nueva: boolean;
+}
+
 /** Un empleado no guarda dinero en su teléfono. La nube también lo rechaza. */
 function exigirPermiso(table: SyncedTableName) {
   if (esFinanciera(table) && getRol() !== "dueno") throw new Error("Solo el dueño maneja precios y gastos.");
@@ -42,8 +62,15 @@ export async function enqueue(
   table: SyncedTableName,
   record_id: string,
   photo_id: string | null = null,
+  cambio?: Cambio,
 ) {
   const ts = nowISO();
+  // Sin el detalle del cambio se sube la fila entera, como antes
+  const detalle = (previo?: SyncQueueItem) => {
+    if (op !== "upsert" || !cambio || (previo && !previo.campos)) return { campos: undefined, antes: undefined, nueva: undefined };
+    const antes = { ...cambio.antes, ...previo?.antes }; // vale el estado de antes del primer cambio
+    return { campos: [...new Set([...(previo?.campos ?? []), ...cambio.campos])], antes, nueva: Boolean(previo?.nueva || cambio.nueva) };
+  };
   if (op !== "photo") {
     const existing = await db.sync_queue
       .where("[table+record_id]")
@@ -54,6 +81,7 @@ export async function enqueue(
       // Un delete reemplaza al upsert pendiente; un upsert sobre otro upsert no hace falta repetirlo.
       await db.sync_queue.update(existing.seq!, {
         op, status: "pending", attempts: 0, last_error: null, updated_at: ts, rev: (existing.rev ?? 0) + 1,
+        ...detalle(existing.op === "upsert" ? existing : undefined),
       });
       return;
     }
@@ -68,6 +96,7 @@ export async function enqueue(
     last_error: null,
     created_at: ts,
     updated_at: ts,
+    ...detalle(),
   };
   await db.sync_queue.add(item);
 }
@@ -91,8 +120,12 @@ export async function saveRecord<T extends SyncedTableName>(
   } as SyncedTables[T];
 
   await db.transaction("rw", db.table(table), db.sync_queue, async () => {
+    const antes = (await db.table(table).get(row.id)) as Record<string, unknown> | undefined;
+    const nueva = row as unknown as Record<string, unknown>;
+    const campos = Object.keys({ ...antes, ...nueva }).filter((c) => !AUTOMATICOS.includes(c) && (!antes || !igual(antes[c], nueva[c])));
     await db.table(table).put(row);
-    await enqueue(db, "upsert", table, row.id);
+    if (antes && campos.length === 0) return; // nada cambió: no hay nada que subir
+    await enqueue(db, "upsert", table, row.id, null, { campos, antes: antes ? tomar(antes, campos) : {}, nueva: !antes });
   });
   return row;
 }
