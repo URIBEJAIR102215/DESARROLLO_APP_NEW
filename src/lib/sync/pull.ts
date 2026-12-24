@@ -43,6 +43,9 @@ const CLAVE_UNICA: Partial<Record<string, string[]>> = {
   productos_salud: ["categoria", "nombre"],
 };
 
+/** Igual que el índice único de la nube: el nombre no distingue mayúsculas ni espacios a los lados. */
+const valorClave = (campo: string, v: unknown) => (campo === "nombre" ? String(v).trim().toLowerCase() : v);
+
 /** Fila local con la misma clave única pero otro id. */
 export async function mismaClave(db: GanaderiaDB, tabla: string, fila: Fila): Promise<Fila | undefined> {
   const clave = CLAVE_UNICA[tabla];
@@ -51,13 +54,28 @@ export async function mismaClave(db: GanaderiaDB, tabla: string, fila: Fila): Pr
     .table<Fila>(tabla)
     .where(clave[0])
     .equals(fila[clave[0]] as string)
-    .filter((f) => f.id !== fila.id && clave.every((c) => f[c] === fila[c]))
+    .filter((f) => f.id !== fila.id && clave.every((c) => valorClave(c, f[c]) === valorClave(c, fila[c])))
     .first();
 }
 
 export const masNueva = (a: Fila, b: Fila) => Date.parse(String(a.updated_at)) > Date.parse(String(b.updated_at));
 
 const enCola = (db: GanaderiaDB, tabla: string, id: string) => db.sync_queue.where("[table+record_id]").equals([tabla, id]);
+
+/**
+ * Dos teléfonos crearon el mismo producto y queda uno solo: lo que usaba el id
+ * viejo pasa al nuevo. Si no, la nube rechazaría esos registros para siempre.
+ */
+async function cambiarProducto(db: GanaderiaDB, viejo: string, nuevo: string) {
+  for (const p of await db.precios_productos_salud.where("producto_id").equals(viejo).toArray()) {
+    const fila = { ...p, producto_id: nuevo };
+    // El nuevo ya tiene precio de ese día: sobra el otro
+    if (await mismaClave(db, "precios_productos_salud", fila as unknown as Fila)) await quitar(db, "precios_productos_salud", p.id);
+    else await db.precios_productos_salud.put(fila);
+  }
+  await db.health_records.where("producto_id").equals(viejo).modify({ producto_id: nuevo });
+  await db.costos_salud.filter((c) => c.producto_id === viejo).modify({ producto_id: nuevo });
+}
 
 async function aplicarFila(db: GanaderiaDB, tabla: string, fila: Fila) {
   const id = String(fila[columnasDe(tabla).id]);
@@ -71,6 +89,7 @@ async function aplicarFila(db: GanaderiaDB, tabla: string, fila: Fila) {
   const otra = await mismaClave(db, tabla, fila);
   if (otra) {
     const otroId = String(otra.id);
+    if (tabla === "productos_salud") await cambiarProducto(db, otroId, id);
     if ((await enCola(db, tabla, otroId).count()) && masNueva(otra, fila)) {
       // Lo de este teléfono es más nuevo: se queda, pero con el id de la nube
       await db.table(tabla).delete(otroId);

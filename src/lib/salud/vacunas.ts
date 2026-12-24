@@ -14,3 +14,9 @@ export const VACUNAS = [
   "Carbunco bacteridiano (Ántrax)",
   "Septicemia hemorrágica / Clostridiosis",
 ] as const;
+
+export const claveVacuna = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Misma vacuna aunque cambien las mayúsculas, las tildes o los espacios. */
+export const mismaVacuna = (a: string, b: string) => claveVacuna(a) === claveVacuna(b);

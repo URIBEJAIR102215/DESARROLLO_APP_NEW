@@ -3,10 +3,10 @@
  * en el teléfono y en la cola de sincronización.
  */
 import { getRol } from "@/lib/auth/session";
-import { formatAge } from "@/lib/dates/dates";
+import { formatAge, todayISO } from "@/lib/dates/dates";
 import type { ProcessedPhoto } from "@/lib/images/compress";
 import { getDB, type GanaderiaDB } from "./dexie";
-import { attachPhoto, newId, patchRecord, saveRecord } from "./repository";
+import { attachPhoto, igual, newId, patchRecord, saveRecord } from "./repository";
 import type { Animal, AnimalCategory, AnimalStatus, ISODate } from "./types";
 
 export interface NewAnimalInput {
@@ -26,24 +26,36 @@ export interface NewAnimalInput {
   photo: ProcessedPhoto;
 }
 
-/** Edita los datos básicos y, si llega, cambia la foto. */
+/**
+ * Edita los datos básicos y, si llega, cambia la foto. `animal` es como estaba
+ * al abrir el formulario: solo se guarda lo que la persona cambió, para no
+ * deshacer lo que otro corrigió mientras tanto.
+ */
 export async function updateAnimal(
   animal: Animal,
   changes: Partial<Pick<Animal, "name" | "category" | "sex" | "birth_date" | "nacimiento_aprox" | "mother_id" | "notes">>,
   photo?: ProcessedPhoto | null,
   db: GanaderiaDB = getDB(),
 ) {
-  const extra: Partial<Animal> = {};
-  if (photo) {
-    const p = await attachPhoto(
-      { table: "animals", record_id: animal.id, field: "photo_url", thumbnail_field: "thumbnail_url", kind: "general", blob: photo.blob, thumbnail: photo.thumbnail },
-      db,
-    );
-    extra.photo_url = p.ref;
-    extra.thumbnail_url = p.thumbnailRef;
-    extra.photo_taken_at = photo.takenAt?.toISOString() ?? null;
-  }
-  return patchRecord("animals", animal.id, { ...changes, ...extra }, db);
+  const distintos = Object.fromEntries(
+    Object.entries(changes).filter(([k, v]) => !igual(v, animal[k as keyof Animal])),
+  ) as typeof changes;
+  // La fecha y si es aproximada van juntas: una sin la otra diría algo falso
+  if ("birth_date" in distintos || "nacimiento_aprox" in distintos)
+    Object.assign(distintos, { birth_date: changes.birth_date, nacimiento_aprox: changes.nacimiento_aprox });
+  return db.transaction("rw", db.animals, db.photos, db.sync_queue, async () => {
+    const extra: Partial<Animal> = {};
+    if (photo) {
+      const p = await attachPhoto(
+        { table: "animals", record_id: animal.id, field: "photo_url", thumbnail_field: "thumbnail_url", kind: "general", blob: photo.blob, thumbnail: photo.thumbnail },
+        db,
+      );
+      extra.photo_url = p.ref;
+      extra.thumbnail_url = p.thumbnailRef;
+      extra.photo_taken_at = photo.takenAt?.toISOString() ?? null;
+    }
+    return patchRecord("animals", animal.id, { ...distintos, ...extra }, db);
+  });
 }
 
 /**
@@ -59,55 +71,58 @@ export async function registerAnimal(input: NewAnimalInput, db: GanaderiaDB = ge
   if (!dueno && status !== "activo") throw new Error("Solo el dueño puede registrar un animal dado de baja.");
   if (!dueno && input.compra) throw new Error("Solo el dueño maneja precios y gastos.");
 
-  const id = newId();
-  const photo = await attachPhoto(
-    {
-      table: "animals",
-      record_id: id,
-      field: "photo_url",
-      thumbnail_field: "thumbnail_url",
-      kind: "general",
-      blob: input.photo.blob,
-      thumbnail: input.photo.thumbnail,
-    },
-    db,
-  );
-  const animal = await saveRecord(
-    "animals",
-    {
-      id,
-      name,
-      category: input.category,
-      sex: input.sex ?? null,
-      origin: input.mode,
-      birth_date: input.birth_date ?? null,
-      nacimiento_aprox: Boolean(input.birth_date && input.nacimiento_aprox),
-      mother_id: input.mother_id ?? null,
-      photo_url: photo.ref,
-      thumbnail_url: photo.thumbnailRef,
-      photo_taken_at: input.photo.takenAt?.toISOString() ?? null,
-      status,
-      status_date: status === "activo" ? null : (input.status_date ?? null),
-      notes: input.notes?.trim() || null,
-    },
-    db,
-  );
+  // Todo o nada: animal, foto, parto de la madre y compra
+  return db.transaction("rw", [db.animals, db.photos, db.reproductive_events, db.expenses, db.sync_queue], async () => {
+    const id = newId();
+    const photo = await attachPhoto(
+      {
+        table: "animals",
+        record_id: id,
+        field: "photo_url",
+        thumbnail_field: "thumbnail_url",
+        kind: "general",
+        blob: input.photo.blob,
+        thumbnail: input.photo.thumbnail,
+      },
+      db,
+    );
+    const animal = await saveRecord(
+      "animals",
+      {
+        id,
+        name,
+        category: input.category,
+        sex: input.sex ?? null,
+        origin: input.mode,
+        birth_date: input.birth_date ?? null,
+        nacimiento_aprox: Boolean(input.birth_date && input.nacimiento_aprox),
+        mother_id: input.mother_id ?? null,
+        photo_url: photo.ref,
+        thumbnail_url: photo.thumbnailRef,
+        photo_taken_at: input.photo.takenAt?.toISOString() ?? null,
+        status,
+        status_date: status === "activo" ? null : (input.status_date ?? null),
+        notes: input.notes?.trim() || null,
+      },
+      db,
+    );
 
-  if (input.mode === "nacimiento" && input.mother_id && input.birth_date) {
-    await saveRecord(
-      "reproductive_events",
-      { animal_id: input.mother_id, event_type: "parto", event_date: input.birth_date, calf_id: id, notes: null },
-      db,
-    );
-  }
-  if (input.compra) {
-    await saveRecord(
-      "expenses",
-      { animal_id: id, health_record_id: null, category: "otro", amount: input.compra.precio, expense_date: input.compra.fecha, notes: "Compra del animal" },
-      db,
-    );
-  }
-  return animal;
+    if (input.mode === "nacimiento" && input.mother_id && input.birth_date) {
+      await saveRecord(
+        "reproductive_events",
+        { animal_id: input.mother_id, event_type: "parto", event_date: input.birth_date, calf_id: id, notes: null },
+        db,
+      );
+    }
+    if (input.compra) {
+      await saveRecord(
+        "expenses",
+        { animal_id: id, health_record_id: null, category: "otro", amount: input.compra.precio, expense_date: input.compra.fecha, notes: "Compra del animal" },
+        db,
+      );
+    }
+    return animal;
+  });
 }
 
 /** Venta, fallecimiento o salida. "activo" sirve para corregir una baja por error. */
@@ -119,10 +134,20 @@ export async function changeStatus(
   db: GanaderiaDB = getDB(),
 ) {
   if (getRol() !== "dueno") throw new Error("Solo el dueño puede dar de baja. Envíale una solicitud.");
-  const current = await db.animals.get(id);
-  if (!current) throw new Error("No existe el animal");
-  const extra = notes?.trim() ? `${current.notes ? `${current.notes}\n` : ""}${notes.trim()}` : current.notes;
-  return patchRecord("animals", id, { status, status_date: status === "activo" ? null : date, notes: extra ?? null }, db);
+  if (status !== "activo" && !date) throw new Error("Elige la fecha.");
+  if (date && date > todayISO()) throw new Error("La fecha no puede ser futura.");
+  return db.transaction("rw", db.animals, db.sync_queue, async () => {
+    const current = await db.animals.get(id);
+    if (!current) throw new Error("No existe el animal");
+    const extra = notes?.trim() ? `${current.notes ? `${current.notes}\n` : ""}${notes.trim()}` : current.notes;
+    const activo = status === "activo";
+    return patchRecord(
+      "animals",
+      id,
+      { status, status_date: activo ? null : date, notes: extra ?? null, ...(activo && current.motivo_baja ? { motivo_baja: null } : {}) },
+      db,
+    );
+  });
 }
 
 /** Edad para mostrar, con "Aprox." si no se sabe la fecha exacta. */

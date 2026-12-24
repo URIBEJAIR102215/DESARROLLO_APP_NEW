@@ -8,6 +8,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { registerAnimal } from "@/lib/db/animals";
 import type { AnimalCategory } from "@/lib/db/types";
 import type { ProcessedPhoto } from "@/lib/images/compress";
+import { useGuardar } from "@/lib/use-guardar";
 
 /** Registro rápido (inventario) sin salir del formulario de Salud. */
 export function QuickAddAnimal({
@@ -26,31 +27,25 @@ export function QuickAddAnimal({
   const [sex, setSex] = useState<"hembra" | "macho" | null>(null);
   const [photo, setPhoto] = useState<ProcessedPhoto | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { guardando: saving, correr } = useGuardar(setError);
+  const save = () => correr(guardar);
 
-  async function save() {
+  async function guardar() {
     if (!photo) return setError("Falta la foto.");
     if (!name.trim()) return setError("Falta el nombre.");
     if (!category) return setError("Elige vaca, toro o ternero.");
     if (category === "ternero" && !sex) return setError("Elige si es hembra o macho.");
-    setSaving(true);
-    try {
-      const a = await registerAnimal({
-        mode: "inventario",
-        name,
-        category,
-        sex: category === "vaca" ? "hembra" : category === "toro" ? "macho" : sex,
-        photo,
-      });
-      onCreated(a.id);
-      setPhoto(null);
-      setCategory(null);
-      setSex(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo guardar.");
-    } finally {
-      setSaving(false);
-    }
+    const a = await registerAnimal({
+      mode: "inventario",
+      name,
+      category,
+      sex: category === "vaca" ? "hembra" : category === "toro" ? "macho" : sex,
+      photo,
+    });
+    onCreated(a.id);
+    setPhoto(null);
+    setCategory(null);
+    setSex(null);
   }
 
   return (

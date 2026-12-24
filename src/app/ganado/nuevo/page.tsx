@@ -17,6 +17,7 @@ import { getDB } from "@/lib/db/dexie";
 import { ANIMAL_STATUSES, type Animal, type AnimalCategory, type AnimalStatus } from "@/lib/db/types";
 import { defaultEventDate, todayISO } from "@/lib/dates/dates";
 import type { ProcessedPhoto } from "@/lib/images/compress";
+import { parseDecimal } from "@/lib/units/numero";
 
 function NuevoAnimal() {
   const router = useRouter();
@@ -86,11 +87,14 @@ function NuevoAnimal() {
     if (category === "ternero" && !sex) return setError("Elige si es hembra o macho.");
     if (!nac.fecha) return setError("Falta la fecha de nacimiento. Si no la sabes, pon una edad aproximada.");
     if (nac.fecha > todayISO()) return setError("La fecha no puede ser futura.");
-    const valor = Number(precio.replace(",", "."));
+    const valor = parseDecimal(precio) ?? NaN;
     const conPrecio = dueno && origen === "compra" && precio.trim() !== "";
-    if (conPrecio && !(valor > 0)) return setError("Escribe el precio de compra en dólares o déjalo vacío.");
+    if (conPrecio && valor > 1_000_000) return setError("Revisa el precio: el número es demasiado grande.");
+    if (conPrecio && !(valor >= 0.01)) return setError("Escribe el precio de compra en dólares o déjalo vacío.");
     if (conPrecio && !fechaCompra) return setError("Falta la fecha de compra.");
+    if (conPrecio && fechaCompra > todayISO()) return setError("La fecha de compra no puede ser futura.");
     if (dueno && estado !== "activo" && !fechaBaja) return setError("Falta la fecha de la baja.");
+    if (dueno && estado !== "activo" && fechaBaja > todayISO()) return setError("La fecha de la baja no puede ser futura.");
     setSaving(true);
     try {
       const a = await registerAnimal({

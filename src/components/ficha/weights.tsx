@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Plus, Scale } from "lucide-react";
 import Link from "next/link";
 import { WeightChart } from "@/components/peso/weight-chart";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Choice, Field, inputClass } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
@@ -12,7 +12,9 @@ import { formatDateEC, todayISO, toLocalISODate } from "@/lib/dates/dates";
 import { getDB } from "@/lib/db/dexie";
 import { saveRecord } from "@/lib/db/repository";
 import { methodLabel } from "@/lib/db/weights";
+import { parseDecimal } from "@/lib/units/numero";
 import { formatWeight, isValidWeightKg, lbToKg } from "@/lib/units/weight";
+import { useGuardar } from "@/lib/use-guardar";
 import { Empty, Section, SectionButton } from "./section";
 
 
@@ -29,27 +31,16 @@ export function WeightsSection({ animalId }: { animalId: string }) {
   const [date, setDate] = useState(todayISO());
   const [error, setError] = useState<string | null>(null);
 
-  const num = Number(value.replace(",", "."));
+  const num = parseDecimal(value) ?? NaN;
   const kg = unit === "kg" ? num : lbToKg(num);
 
-  // Un doble toque no debe guardar dos veces: el ref frena el segundo antes de que React pinte
-  const guardando = useRef(false);
-  const [saving, setSaving] = useState(false);
-
-  async function save() {
-    if (guardando.current) return;
-    guardando.current = true;
-    setSaving(true);
-    try {
-      await guardar();
-    } finally {
-      guardando.current = false;
-      setSaving(false);
-    }
-  }
+  const { guardando: saving, correr } = useGuardar(setError);
+  const save = () => correr(guardar);
 
   async function guardar() {
     if (!isValidWeightKg(kg)) return setError("Escribe un peso válido.");
+    if (!date) return setError("Elige la fecha.");
+    if (date > todayISO()) return setError("La fecha no puede ser futura.");
     // Mediodía local para que la fecha no cambie por la zona horaria
     const [y, m, d] = date.split("-").map(Number);
     await saveRecord("weight_records", {

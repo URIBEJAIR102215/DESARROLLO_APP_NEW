@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { Plus, Wallet } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Choice, Field, inputClass } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
@@ -10,6 +10,8 @@ import { formatDateEC, todayISO } from "@/lib/dates/dates";
 import { getDB } from "@/lib/db/dexie";
 import { saveRecord } from "@/lib/db/repository";
 import type { ExpenseCategory } from "@/lib/db/types";
+import { parseDecimal } from "@/lib/units/numero";
+import { useGuardar } from "@/lib/use-guardar";
 import { Empty, Section, SectionButton } from "./section";
 
 export const money = new Intl.NumberFormat("es-EC", { style: "currency", currency: "USD" });
@@ -42,26 +44,16 @@ export function ExpensesSection({ animalId }: { animalId: string }) {
   const pendientes = salud.filter((x) => x.costo == null).length;
   const total = rows.reduce((s, e) => s + Number(e.amount), 0) + salud.reduce((s, x) => s + (x.costo ?? 0), 0);
 
-  // Un doble toque no debe guardar dos veces: el ref frena el segundo antes de que React pinte
-  const guardando = useRef(false);
-  const [saving, setSaving] = useState(false);
-
-  async function save() {
-    if (guardando.current) return;
-    guardando.current = true;
-    setSaving(true);
-    try {
-      await guardar();
-    } finally {
-      guardando.current = false;
-      setSaving(false);
-    }
-  }
+  const { guardando: saving, correr } = useGuardar(setError);
+  const save = () => correr(guardar);
 
   async function guardar() {
-    const value = Number(amount.replace(",", "."));
+    const value = parseDecimal(amount) ?? NaN;
     if (!cat) return setError("Elige el tipo de gasto.");
-    if (!Number.isFinite(value) || value <= 0) return setError("Escribe el valor en dólares.");
+    if (!Number.isFinite(value) || value < 0.01) return setError("Escribe el valor en dólares.");
+    if (value > 1_000_000) return setError("Revisa el valor: el número es demasiado grande.");
+    if (!date) return setError("Elige la fecha.");
+    if (date > todayISO()) return setError("La fecha no puede ser futura.");
     await saveRecord("expenses", {
       animal_id: animalId,
       health_record_id: null,

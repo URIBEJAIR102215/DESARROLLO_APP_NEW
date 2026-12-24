@@ -5,6 +5,7 @@
  * intervalos de vacunas ni desparasitación.
  */
 import { addToISODate, daysBetween } from "@/lib/dates/dates";
+import { claveVacuna } from "@/lib/salud/vacunas";
 import type { Animal, HealthCategory, HealthRecord, ISODate, ReproductiveEvent } from "@/lib/db/types";
 
 export type AlertLevel = "rojo" | "amarillo" | "verde";
@@ -36,6 +37,8 @@ export interface FarmAlert {
   /** Para salud: categoría; para parto: "parto" */
   category: HealthCategory | "parto";
   label: string;
+  /** Qué vacuna toca, para abrir Salud con ella ya escrita */
+  product?: string;
   /** Registro que originó la alerta */
   source_id: string;
   /** Máxima prioridad: vaca por parir que hay que vigilar */
@@ -54,6 +57,7 @@ const LEVEL_ORDER: Record<AlertLevel, number> = { rojo: 0, amarillo: 1, verde: 2
  * Arma la lista de alertas:
  * - Salud: por cada animal y categoría se toma SOLO el registro más reciente
  *   (si ya se aplicó la siguiente dosis, la alerta vieja deja de contar).
+ *   Cada vacuna va por separado: poner la de rabia no cumple la de brucelosis.
  * - Parto: fecha estimada que el usuario anotó, mientras no exista un parto
  *   registrado después del servicio/confirmación.
  * Solo animales activos. Orden: rojo, amarillo, verde y luego por fecha.
@@ -70,7 +74,7 @@ export function buildAlerts(
   const latest = new Map<string, HealthRecord>();
   for (const h of health) {
     if (!active.has(h.animal_id)) continue;
-    const key = `${h.animal_id}|${h.category}`;
+    const key = `${h.animal_id}|${h.category}|${h.category === "vacunacion" ? claveVacuna(h.product_name) : ""}`;
     const prev = latest.get(key);
     if (!prev || h.event_date > prev.event_date || (h.event_date === prev.event_date && h.created_at > prev.created_at)) {
       latest.set(key, h);
@@ -89,7 +93,8 @@ export function buildAlerts(
       animal_id: h.animal_id,
       animal_name: animal.name,
       category: next,
-      label: h.next_category ? `${HEALTH_LABELS[next]} (2.ª dosis)` : HEALTH_LABELS[next],
+      label: h.next_category ? `${HEALTH_LABELS[next]} (2.ª dosis)` : next === "vacunacion" ? `${HEALTH_LABELS.vacunacion}: ${h.product_name}` : HEALTH_LABELS[next],
+      product: next === "vacunacion" ? h.product_name : undefined,
       source_id: h.id,
     });
   }

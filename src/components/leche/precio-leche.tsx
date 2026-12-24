@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { formatDateEC, todayISO } from "@/lib/dates/dates";
-import { guardarPrecioLeche, lastMilkPrice, paraCampo, parseDecimal, usd, vigenteDesde } from "@/lib/db/milk";
+import { guardarPrecioLeche, lastMilkPrice, paraCampo, usd, vigenteDesde } from "@/lib/db/milk";
+import { parseDecimal } from "@/lib/units/numero";
 
 /** Precio por litro, solo para el dueño: los litros los anota el empleado. */
 export function PrecioLeche() {
@@ -23,7 +24,7 @@ export function PrecioLeche() {
     setMsg(null);
     setSaving(true);
     try {
-      const p = await guardarPrecioLeche(desde, parseDecimal(price ?? paraCampo(actual)) ?? NaN);
+      const p = await guardarPrecioLeche(desde, parseDecimal(price ?? paraCampo(actual), { miles: false }) ?? NaN);
       setMsg({ ok: true, texto: `Guardado: ${usd(p)} por litro desde el ${formatDateEC(desde)}.` });
       setPrice(null);
       setDesde(today);

@@ -136,5 +136,12 @@ export const useSuperadmin = () => useSyncExternalStore(suscribir, getSuperadmin
 export const useRol = () => useSyncExternalStore(suscribir, getRol, () => "dueno" as Rol);
 
 /** Bases de cuentas cerradas que falta borrar (por si la app se cierra a la mitad). */
-export const basesPorBorrar = (): string[] => JSON.parse(leer(POR_BORRAR) ?? "[]");
+export function basesPorBorrar(): string[] {
+  try {
+    const lista: unknown = JSON.parse(leer(POR_BORRAR) ?? "[]");
+    return Array.isArray(lista) ? lista : [];
+  } catch {
+    return []; // dato dañado: que no impida entrar
+  }
+}
 export const setBasesPorBorrar = (nombres: string[]) => escribir(POR_BORRAR, nombres.length ? JSON.stringify(nombres) : null);

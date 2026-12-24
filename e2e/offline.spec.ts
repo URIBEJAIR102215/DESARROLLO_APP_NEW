@@ -147,6 +147,25 @@ test.describe("sin internet", () => {
     await page.waitForURL(/salud\?animal=.*categoria=vacunacion/);
     await expect(page.getByText("Animal: Luna")).toBeVisible();
     await expect(page.getByRole("radio", { name: /Vacunación/ })).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator("#producto")).toHaveValue("Carbunco sintomático (Pierna negra)");
+
+    // Otra vacuna no cumple ese control; se puede quitar a mano desde la ficha
+    await page.fill("#producto", "Rabia bovina (paralítica)");
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(page.getByText("Guardado")).toBeVisible();
+    await page.goto("/");
+    await expect(semaforo).toContainText(/1\s*Urgentes?/);
+    await page.goto("/ganado");
+    await page.getByRole("link", { name: /Luna/ }).click();
+    // Lo vencido hoy es la vacuna; la desparasitación, más nueva, sale primero
+    await page.getByRole("listitem").filter({ hasText: "Carbunco" }).getByRole("button", { name: "Ya no hace falta este control" }).click();
+    // Editar solo el nombre
+    await page.getByRole("button", { name: "Editar" }).click();
+    await page.fill("#enombre", "Lunera");
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page.getByRole("heading", { name: "Lunera" }).first()).toBeVisible();
+    await page.goto("/");
+    await expect(semaforo).toContainText(/0\s*Urgentes?/);
   });
 
   test("Mejora: preñez con parto automático, vaca por parir primero y leche diaria con Excel por mes", async ({ page }) => {

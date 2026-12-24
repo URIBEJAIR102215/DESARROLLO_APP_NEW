@@ -7,7 +7,13 @@ import { paraSubir } from "@/lib/sync/supabase-backend";
 
 type Fila = Record<string, unknown>;
 const DINERO = ["expenses", "precios_leche", "precios_productos_salud", "finanzas_leche", "costos_salud"];
-const UNICO: Record<string, string> = { registros_leche: "fecha", precios_leche: "vigente_desde" };
+/** Índices únicos de schema.sql: lo que no se puede repetir con otro id */
+const UNICO: Record<string, (f: Fila) => string> = {
+  registros_leche: (f) => String(f.fecha),
+  precios_leche: (f) => String(f.vigente_desde),
+  productos_salud: (f) => `${f.categoria}|${String(f.nombre).trim().toLowerCase()}`,
+  precios_productos_salud: (f) => `${f.producto_id}|${f.vigente_desde}`,
+};
 
 export const HACIENDA = "00000000-0000-4000-8000-0000000000a1";
 export const DUENO: Cuenta = {
@@ -70,7 +76,10 @@ export class Nube {
           return;
         }
         const unico = UNICO[t];
-        if (unico && [...this.tabla(t).values()].some((f) => f.id !== id && f[unico] === fila[unico])) throw new Error("duplicate key value");
+        if (unico && [...this.tabla(t).values()].some((f) => f.id !== id && unico(f) === unico(fila))) throw new Error("duplicate key value");
+        // Llaves foráneas: el producto y el animal ya tienen que estar en la nube
+        for (const [campo, padre] of [["producto_id", "productos_salud"], ["animal_id", "animals"]])
+          if (fila[campo] && !this.tabla(padre).has(String(fila[campo]))) throw new Error(`violates foreign key: ${campo}`);
         const nueva = { ...vieja, ...paraSubir(t, fila) };
         if (t === "animals" && cuenta.rol === "empleado") nueva.status = vieja?.status ?? "activo";
         this.poner(t, nueva);

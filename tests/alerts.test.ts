@@ -45,7 +45,7 @@ describe("semáforo", () => {
       today,
     );
     expect(alerts.map((a) => a.animal_name)).toEqual(["Canela", "Luna"]);
-    expect(alerts[0].label).toBe("Vacunación");
+    expect(alerts[0]).toMatchObject({ label: "Vacunación: Ivermectina", product: "Ivermectina" });
   });
 
   it("parto estimado mientras no se registre el parto", () => {

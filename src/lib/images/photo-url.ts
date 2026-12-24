@@ -21,10 +21,12 @@ export async function resolvePhotoBlob(ref: string): Promise<Blob | null> {
     if (!photo) return null;
     return thumb ? (photo.thumbnail ?? photo.blob) : photo.blob;
   }
-  const local =
-    (await db.photos.filter((p) => p.remote_path === ref).first()) ??
-    (await db.photos.filter((p) => p.thumbnail_remote_path === ref).first());
-  if (local) return local.remote_path === ref ? local.blob : (local.thumbnail ?? local.blob);
+  // El archivo se llama como la foto (<id>.jpg o <id>_thumb.jpg): se busca por id,
+  // sin recorrer todas las fotos del teléfono por cada imagen de la lista
+  const archivo = /([^/]+?)(_thumb)?\.jpg$/.exec(ref);
+  const local = archivo ? await db.photos.get(archivo[1]) : undefined;
+  if (local?.remote_path === ref) return local.blob;
+  if (local?.thumbnail_remote_path === ref) return local.thumbnail ?? local.blob;
   return null;
 }
 
@@ -58,7 +60,9 @@ export function usePhotoUrl(ref: string | null | undefined): string | null {
       }
       const remote = isLocalPhotoRef(ref) ? null : await signedUrl(ref);
       if (!cancelled) setUrl(remote);
-    })();
+    })().catch(() => {
+      if (!cancelled) setUrl(null); // sin foto se ve el dibujo de siempre
+    });
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);

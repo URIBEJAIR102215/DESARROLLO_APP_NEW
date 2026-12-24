@@ -53,6 +53,7 @@ function SaludForm() {
   const params = useSearchParams();
   const preAnimal = params.get("animal");
   const pre = fromParam(params.get("categoria"));
+  const preVacuna = pre.cat === "vacunacion" ? (params.get("producto") ?? "").slice(0, 120) : "";
 
   const activos = useLiveQuery(() => getDB().animals.where("status").equals("activo").sortBy("name"), []);
   const allAnimals = useMemo(() => activos ?? [], [activos]);
@@ -61,7 +62,7 @@ function SaludForm() {
   const [selected, setSelected] = useState<string[]>(preAnimal ? [preAnimal] : []);
   const [category, setCategory] = useState<Apartado | null>(pre.cat);
   const [mode, setMode] = useState<DewormMode>(pre.mode);
-  const [product, setProduct] = useState("");
+  const [product, setProduct] = useState(preVacuna);
   const [desp, setDesp] = useState<FormProducto>(PRODUCTO_VACIO);
   const [vit, setVit] = useState<FormProducto>(PRODUCTO_VACIO);
   const [lot, setLot] = useState("");
@@ -174,7 +175,6 @@ function SaludForm() {
         setDone(`Preñez registrada en ${who}. Parto estimado: ${formatDateEC(estimateBirth(matingDate))}.`);
         return;
       }
-      if (date > todayISO()) throw new Error("La fecha de aplicación no puede ser futura.");
       const common = {
         animalIds: selected,
         batch_lot: lot,

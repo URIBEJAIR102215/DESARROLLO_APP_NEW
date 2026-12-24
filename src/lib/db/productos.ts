@@ -82,24 +82,26 @@ export async function guardarPrecio(
   if (getRol() !== "dueno") throw new Error("Solo el dueño registra precios.");
   if (!Number.isFinite(precioFrasco) || precioFrasco < 0) throw new Error("El precio del producto no es válido.");
   if (!(mlFrasco > 0)) throw new Error("Escribe los ml totales del producto.");
-  const mismoDia = await db.precios_productos_salud
-    .where("producto_id")
-    .equals(productoId)
-    .filter((p) => p.vigente_desde === desde)
-    .first();
-  const fila = await saveRecord(
-    "precios_productos_salud",
-    { ...mismoDia, producto_id: productoId, precio_frasco: precioFrasco, ml_frasco: mlFrasco, vigente_desde: desde },
-    db,
-  );
-  // Completa las aplicaciones de ese producto que estaban pendientes de precio
-  const pendientes = await db.health_records
-    .where("producto_id")
-    .equals(productoId)
-    .filter((h) => !!h.dosis_ml && h.event_date >= desde)
-    .toArray();
-  for (const h of pendientes) if (!(await db.costos_salud.get(h.id))) await congelarCosto(h, db);
-  return fila;
+  return db.transaction("rw", [db.precios_productos_salud, db.health_records, db.costos_salud, db.sync_queue], async () => {
+    const mismoDia = await db.precios_productos_salud
+      .where("producto_id")
+      .equals(productoId)
+      .filter((p) => p.vigente_desde === desde)
+      .first();
+    const fila = await saveRecord(
+      "precios_productos_salud",
+      { ...mismoDia, producto_id: productoId, precio_frasco: precioFrasco, ml_frasco: mlFrasco, vigente_desde: desde },
+      db,
+    );
+    // Completa las aplicaciones de ese producto que estaban pendientes de precio
+    const pendientes = await db.health_records
+      .where("producto_id")
+      .equals(productoId)
+      .filter((h) => !!h.dosis_ml && h.event_date >= desde)
+      .toArray();
+    for (const h of pendientes) if (!(await db.costos_salud.get(h.id))) await congelarCosto(h, db);
+    return fila;
+  });
 }
 
 /**
