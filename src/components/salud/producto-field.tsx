@@ -6,6 +6,7 @@ import { inputClass } from "@/components/ui/field";
 import type { DatosProducto } from "@/lib/db/health";
 import { buscarProducto, costoAplicado, precioVigente, productosDe, ultimaAplicacion } from "@/lib/db/productos";
 import type { HealthCategory } from "@/lib/db/types";
+import { parseDecimal } from "@/lib/units/numero";
 import type { Dispatch, SetStateAction } from "react";
 
 /** Lo que se escribe del producto (texto, para no pelear con la coma decimal). */
@@ -17,11 +18,12 @@ export interface FormProducto {
 }
 export const PRODUCTO_VACIO: FormProducto = { nombre: "", ml: "", mlFrasco: "", precio: "" };
 
-const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")));
+/** La dosis es chica: "2.500" son dos ml y medio, no dos mil quinientos */
+const dosis = (s: string) => parseDecimal(s, { miles: false });
 const texto = (n?: number | null) => (n == null ? "" : String(n).replace(".", ","));
 
 export function aDatos(f: FormProducto, dueno: boolean): DatosProducto {
-  return { ml_aplicados: num(f.ml), ml_frasco: num(f.mlFrasco), precio_frasco: dueno ? num(f.precio) : null };
+  return { ml_aplicados: dosis(f.ml), ml_frasco: parseDecimal(f.mlFrasco), precio_frasco: dueno ? parseDecimal(f.precio) : null };
 }
 
 /**
@@ -71,7 +73,7 @@ export function ProductoField({
     onChange((f) => (f.nombre === nombre ? { ...f, mlFrasco: f.mlFrasco || r.mlFrasco, precio: f.precio || r.precio } : f));
   }
 
-  const costo = costoAplicado(num(value.precio), num(value.mlFrasco), num(value.ml));
+  const costo = costoAplicado(parseDecimal(value.precio), parseDecimal(value.mlFrasco), dosis(value.ml));
   const ultima = memoria?.ultimaDosis;
 
   return (

@@ -35,6 +35,12 @@ export async function signOut() {
   await getSupabase()?.auth.signOut({ scope: "local" });
 }
 
+/** Cierra la sesión de esta cuenta en todos los demás teléfonos (perdido, robado o prestado). Necesita señal. */
+export async function cerrarOtrasSesiones() {
+  const { error } = (await getSupabase()?.auth.signOut({ scope: "others" })) ?? { error: null };
+  if (error) throw new Error(mensajeBase(error));
+}
+
 /** Une la cuenta a la hacienda que la invitó. El servidor siempre le da el rol de empleado. */
 export async function aceptarInvitacion(codigo: string) {
   const supabase = getSupabase();

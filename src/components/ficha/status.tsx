@@ -9,6 +9,7 @@ import { useRol } from "@/lib/auth/session";
 import { changeStatus, STATUS_LABEL } from "@/lib/db/animals";
 import type { Animal, AnimalStatus } from "@/lib/db/types";
 import { formatDateEC, todayISO } from "@/lib/dates/dates";
+import { useGuardar } from "@/lib/use-guardar";
 import { BajaRequest } from "./baja-request";
 
 const ACTIONS = [
@@ -23,6 +24,13 @@ export function StatusBlock({ animal }: { animal: Animal }) {
   const [pick, setPick] = useState<Exclude<AnimalStatus, "activo"> | null>(null);
   const [date, setDate] = useState(todayISO());
   const [notes, setNotes] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const { guardando, correr } = useGuardar(setError);
+  const aviso = error && (
+    <p role="alert" className="text-base font-semibold text-alerta-700">
+      {error}
+    </p>
+  );
 
   async function confirm() {
     if (!pick) return;
@@ -39,10 +47,16 @@ export function StatusBlock({ animal }: { animal: Animal }) {
           {animal.status_date ? ` el ${formatDateEC(animal.status_date)}` : ""}. Ya no cuenta en el ganado activo.
         </p>
         {dueno && (
-          <Button variant="secundario" Icon={RotateCcw} onClick={() => changeStatus(animal.id, "activo", null)}>
+          <Button
+            variant="secundario"
+            Icon={RotateCcw}
+            disabled={guardando}
+            onClick={() => correr(async () => void (await changeStatus(animal.id, "activo", null)))}
+          >
             Fue un error, volver a activo
           </Button>
         )}
+        {aviso}
       </div>
     );
   }
@@ -68,7 +82,8 @@ export function StatusBlock({ animal }: { animal: Animal }) {
         <Field label="Detalle (opcional)" htmlFor="nbaja" hint={pick === "vendido" ? "Ej.: comprador. Tus empleados también ven este texto." : undefined}>
           <input id="nbaja" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
         </Field>
-        <Button variant="peligro" onClick={confirm}>
+        {aviso}
+        <Button variant="peligro" onClick={() => correr(confirm)} disabled={guardando}>
           Confirmar
         </Button>
       </Sheet>

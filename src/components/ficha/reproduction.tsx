@@ -3,7 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { Heart, Plus } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Choice, Field, inputClass } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
@@ -12,6 +12,7 @@ import { getDB } from "@/lib/db/dexie";
 import { saveRecord } from "@/lib/db/repository";
 import { estimateBirth } from "@/lib/db/repro";
 import type { ReproEventType } from "@/lib/db/types";
+import { useGuardar } from "@/lib/use-guardar";
 import { Empty, Section, SectionButton } from "./section";
 
 export const REPRO_LABEL: Record<ReproEventType, string> = {
@@ -46,24 +47,13 @@ export function ReproductionSection({ animalId }: { animalId: string }) {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  // Un doble toque no debe guardar dos veces: el ref frena el segundo antes de que React pinte
-  const guardando = useRef(false);
-  const [saving, setSaving] = useState(false);
-
-  async function save() {
-    if (guardando.current) return;
-    guardando.current = true;
-    setSaving(true);
-    try {
-      await guardar();
-    } finally {
-      guardando.current = false;
-      setSaving(false);
-    }
-  }
+  const { guardando: saving, correr } = useGuardar(setError);
+  const save = () => correr(guardar);
 
   async function guardar() {
     if (!type) return setError("Elige qué pasó.");
+    if (!date) return setError("Elige la fecha.");
+    if (date > todayISO()) return setError("La fecha no puede ser futura.");
     if (birth && birth < date) return setError("La fecha estimada de parto no puede ser antes del evento.");
     await saveRecord("reproductive_events", {
       animal_id: animalId,

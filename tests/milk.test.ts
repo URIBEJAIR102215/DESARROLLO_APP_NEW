@@ -1,8 +1,9 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { GanaderiaDB } from "@/lib/db/dexie";
-import { guardarPrecioLeche, lastMilkPrice, listMilk, milkTotal, parseDecimal, saveMilk, validateMilk } from "@/lib/db/milk";
+import { guardarPrecioLeche, lastMilkPrice, listMilk, milkTotal, saveMilk, validateMilk } from "@/lib/db/milk";
 import { registerAnimal } from "@/lib/db/animals";
+import { parseDecimal } from "@/lib/units/numero";
 import { estimateBirth, registerMating, validateMating } from "@/lib/db/repro";
 import { buildMilkSheets, monthLabel } from "@/lib/export/milk-excel";
 

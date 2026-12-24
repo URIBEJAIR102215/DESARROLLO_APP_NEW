@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { contarHistorial, eliminarAnimal } from "@/lib/db/borrar";
 import type { Animal } from "@/lib/db/types";
+import { useGuardar } from "@/lib/use-guardar";
 
 /** Solo para el dueño: borrar un duplicado o un registro hecho por error. */
 export function DeleteAnimal({ animal }: { animal: Animal }) {
@@ -15,14 +16,11 @@ export function DeleteAnimal({ animal }: { animal: Animal }) {
   const historial = useLiveQuery(() => contarHistorial(animal.id), [animal.id], 0);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { guardando, correr } = useGuardar(setError);
 
   async function remove() {
-    try {
-      await eliminarAnimal(animal.id);
-      router.replace("/ganado");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo eliminar.");
-    }
+    await eliminarAnimal(animal.id);
+    router.replace("/ganado");
   }
 
   return (
@@ -53,7 +51,7 @@ export function DeleteAnimal({ animal }: { animal: Animal }) {
         <Button variant="secundario" onClick={() => setOpen(false)}>
           Cancelar
         </Button>
-        <Button variant="peligro" Icon={Trash2} onClick={() => void remove()}>
+        <Button variant="peligro" Icon={Trash2} onClick={() => void correr(remove)} disabled={guardando}>
           Sí, eliminar para siempre
         </Button>
       </Sheet>

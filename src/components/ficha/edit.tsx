@@ -12,12 +12,16 @@ import { isPossibleMother, updateAnimal } from "@/lib/db/animals";
 import { getDB } from "@/lib/db/dexie";
 import type { Animal, AnimalCategory } from "@/lib/db/types";
 import type { ProcessedPhoto } from "@/lib/images/compress";
+import { todayISO } from "@/lib/dates/dates";
+import { useGuardar } from "@/lib/use-guardar";
 import { NacimientoField, type Nacimiento } from "./nacimiento-field";
 import { SectionButton } from "./section";
 
 /** Corregir nombre, categoría, fecha, madre o foto. */
 export function EditAnimal({ animal }: { animal: Animal }) {
   const [open, setOpen] = useState(false);
+  /** Cómo estaba al abrir: mientras se edita puede llegar un cambio de otro teléfono */
+  const [inicial, setInicial] = useState(animal);
   const [name, setName] = useState(animal.name);
   const [category, setCategory] = useState<AnimalCategory>(animal.category);
   const [sex, setSex] = useState(animal.sex ?? null);
@@ -31,7 +35,10 @@ export function EditAnimal({ animal }: { animal: Animal }) {
     [],
   );
 
+  const { guardando, correr } = useGuardar(setError);
+
   function start() {
+    setInicial(animal);
     setName(animal.name);
     setCategory(animal.category);
     setSex(animal.sex ?? null);
@@ -42,11 +49,13 @@ export function EditAnimal({ animal }: { animal: Animal }) {
     setOpen(true);
   }
 
-  async function save() {
+  async function guardar() {
     if (!name.trim()) return setError("El nombre no puede quedar vacío.");
     if (category === "ternero" && !sex) return setError("Elige si es hembra o macho.");
+    if (!nac.fecha && inicial.birth_date) return setError("Falta la fecha de nacimiento. Si no la sabes, pon una edad aproximada.");
+    if (nac.fecha > todayISO()) return setError("La fecha no puede ser futura.");
     await updateAnimal(
-      animal,
+      inicial,
       {
         name: name.trim(),
         category,
@@ -97,7 +106,9 @@ export function EditAnimal({ animal }: { animal: Animal }) {
           <AnimalPicker animals={mothers} value={mother} onChange={setMother} emptyText="No hay vacas registradas." />
         </Field>
         {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
-        <Button onClick={save}>Guardar cambios</Button>
+        <Button onClick={() => correr(guardar)} disabled={guardando}>
+          {guardando ? "Guardando…" : "Guardar cambios"}
+        </Button>
       </Sheet>
     </>
   );

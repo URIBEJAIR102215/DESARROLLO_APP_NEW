@@ -7,7 +7,13 @@ import { paraSubir } from "@/lib/sync/supabase-backend";
 
 type Fila = Record<string, unknown>;
 const DINERO = ["expenses", "precios_leche", "precios_productos_salud", "finanzas_leche", "costos_salud"];
-const UNICO: Record<string, string> = { registros_leche: "fecha", precios_leche: "vigente_desde" };
+/** Índices únicos de schema.sql: lo que no se puede repetir con otro id */
+const UNICO: Record<string, (f: Fila) => string> = {
+  registros_leche: (f) => String(f.fecha),
+  precios_leche: (f) => String(f.vigente_desde),
+  productos_salud: (f) => `${f.categoria}|${String(f.nombre).trim().toLowerCase()}`,
+  precios_productos_salud: (f) => `${f.producto_id}|${f.vigente_desde}`,
+};
 
 export const HACIENDA = "00000000-0000-4000-8000-0000000000a1";
 export const DUENO: Cuenta = {
@@ -18,6 +24,8 @@ export const EMPLEADO: Cuenta = { ...DUENO, user_id: "00000000-0000-4000-8000-00
 export class Nube {
   tablas = new Map<string, Map<string, Fila>>();
   fotos = new Set<string>();
+  /** Sesiones cerradas desde otro teléfono */
+  cerradas = new Set<string>();
   accesos = new Map<string, Acceso | null>([[DUENO.user_id, DUENO], [EMPLEADO.user_id, EMPLEADO]]);
   registros = new Map<string, Registro>();
   llamadas: string[] = [];
@@ -47,7 +55,7 @@ export class Nube {
       if (tabla && DINERO.includes(tabla) && this.accesos.get(cuenta.user_id)?.rol !== "dueno") throw new Error(`permiso denegado: ${tabla}`);
     };
     return {
-      getUserId: async () => cuenta.user_id,
+      getUserId: async () => (this.cerradas.has(cuenta.user_id) ? null : cuenta.user_id),
       miAcceso: async () => (pedir("acceso"), this.accesos.get(cuenta.user_id) ?? null),
       miRegistro: async () => (pedir("registro"), this.registros.get(cuenta.user_id) ?? { superadmin: false, solicitud: null }),
       descargar: async (t, desde) => {
@@ -70,7 +78,10 @@ export class Nube {
           return;
         }
         const unico = UNICO[t];
-        if (unico && [...this.tabla(t).values()].some((f) => f.id !== id && f[unico] === fila[unico])) throw new Error("duplicate key value");
+        if (unico && [...this.tabla(t).values()].some((f) => f.id !== id && unico(f) === unico(fila))) throw new Error("duplicate key value");
+        // Llaves foráneas: el producto y el animal ya tienen que estar en la nube
+        for (const [campo, padre] of [["producto_id", "productos_salud"], ["animal_id", "animals"]])
+          if (fila[campo] && !this.tabla(padre).has(String(fila[campo]))) throw new Error(`violates foreign key: ${campo}`);
         const nueva = { ...vieja, ...paraSubir(t, fila) };
         if (t === "animals" && cuenta.rol === "empleado") nueva.status = vieja?.status ?? "activo";
         this.poner(t, nueva);
@@ -88,6 +99,13 @@ export class Nube {
       },
       remove: async (t, id) => (pedir(`borrar:${t}`, t), this.borrar(t, id)),
       uploadPhoto: async (ruta) => (pedir("foto"), void this.fotos.add(ruta)),
+      // Como fotos_sin_uso(), sin el margen de 30 días
+      fotosSinUso: async () => {
+        pedir("fotos-sin-uso");
+        const usadas = new Set([...this.tablas.values()].flatMap((t) => [...t.values()].flatMap((f) => Object.values(f))));
+        return [...this.fotos].filter((f) => !usadas.has(f)).slice(0, 100);
+      },
+      borrarFotos: async (rutas) => (pedir("borrar-fotos"), rutas.forEach((r) => this.fotos.delete(r))),
     };
   }
 }

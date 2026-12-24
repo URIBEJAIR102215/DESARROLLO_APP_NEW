@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowLeft, Baby, Users } from "lucide-react";
+import { ArrowLeft, Baby, History, Users } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -17,7 +17,7 @@ import { Empty, Section } from "@/components/ficha/section";
 import { StatusBlock } from "@/components/ficha/status";
 import { WeightsSection } from "@/components/ficha/weights";
 import { ButtonLink } from "@/components/ui/button";
-import { useRol } from "@/lib/auth/session";
+import { useCuenta, useRol } from "@/lib/auth/session";
 import { CATEGORY_LABEL, edadAnimal } from "@/lib/db/animals";
 import { getDB } from "@/lib/db/dexie";
 import type { Animal } from "@/lib/db/types";
@@ -38,6 +38,7 @@ function MiniAnimal({ animal, caption }: { animal: Animal; caption?: string }) {
 function Ficha() {
   const id = useSearchParams().get("id") ?? "";
   const dueno = useRol() === "dueno";
+  const cuenta = useCuenta();
   const animal = useLiveQuery(async () => (await getDB().animals.get(id)) ?? null, [id], undefined);
   const mother = useLiveQuery(
     async () => (animal?.mother_id ? ((await getDB().animals.get(animal.mother_id)) ?? null) : null),
@@ -105,6 +106,11 @@ function Ficha() {
       {dueno && <ExpensesSection animalId={animal.id} />}
       {female && <ReproductionSection animalId={animal.id} />}
       <ExcelButton animalId={animal.id} animalName={animal.name} />
+      {dueno && cuenta && (
+        <ButtonLink href={`/historial?animal=${animal.id}`} variant="secundario" Icon={History}>
+          Historial de cambios
+        </ButtonLink>
+      )}
       {dueno && <DeleteAnimal animal={animal} />}
     </AppShell>
   );

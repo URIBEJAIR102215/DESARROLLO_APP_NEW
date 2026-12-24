@@ -31,6 +31,8 @@ export interface Cuenta extends Acceso {
   email: string | null;
   /** Última vez que la nube confirmó el rol */
   verificado_at: string;
+  /** La nube dijo que esta sesión ya no vale (se cerró desde otro teléfono): hay que entrar otra vez */
+  sesion_cerrada?: boolean;
 }
 
 const CUENTA = "mi-ganado:cuenta";
@@ -123,10 +125,13 @@ export function getRol(): Rol {
 }
 
 /** Qué se abre al entrar a la app: con la nube conectada, siempre hay que tener cuenta. Es una guía para la persona: los permisos los pone la nube. */
-export function getAcceso(): "abierto" | "entrar" | "desactivado" | "suspendida" | "superadmin" {
+export function getAcceso(): "abierto" | "entrar" | "cerrada" | "desactivado" | "suspendida" | "superadmin" {
   if (!isSupabaseConfigured()) return "abierto";
   const cuenta = getCuenta();
-  if (cuenta) return cuenta.activo ? "abierto" : cuenta.suspendida ? "suspendida" : "desactivado";
+  if (cuenta) {
+    if (!cuenta.activo) return cuenta.suspendida ? "suspendida" : "desactivado";
+    return cuenta.sesion_cerrada ? "cerrada" : "abierto";
+  }
   return getSuperadmin() ? "superadmin" : "entrar";
 }
 
@@ -136,5 +141,12 @@ export const useSuperadmin = () => useSyncExternalStore(suscribir, getSuperadmin
 export const useRol = () => useSyncExternalStore(suscribir, getRol, () => "dueno" as Rol);
 
 /** Bases de cuentas cerradas que falta borrar (por si la app se cierra a la mitad). */
-export const basesPorBorrar = (): string[] => JSON.parse(leer(POR_BORRAR) ?? "[]");
+export function basesPorBorrar(): string[] {
+  try {
+    const lista: unknown = JSON.parse(leer(POR_BORRAR) ?? "[]");
+    return Array.isArray(lista) ? lista : [];
+  } catch {
+    return []; // dato dañado: que no impida entrar
+  }
+}
 export const setBasesPorBorrar = (nombres: string[]) => escribir(POR_BORRAR, nombres.length ? JSON.stringify(nombres) : null);

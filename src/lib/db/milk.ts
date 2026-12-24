@@ -28,6 +28,7 @@ export interface MilkInput {
   /** Vacío = no cambia el precio que ya regía ese día */
   price_per_liter?: number | null;
   photo?: ProcessedPhoto | null;
+  /** Sin este dato se conservan las notas que ya tenía el día */
   notes?: string | null;
 }
 
@@ -38,12 +39,6 @@ export const litros = (n: number) => n.toLocaleString("es-EC", { maximumFraction
 /** 0.45 → "0,45", para ponerlo en un campo; sin dato → "" */
 export const paraCampo = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
 
-/** "15,5" → 15.5; "" → null; texto raro → NaN (lo rechaza la validación). */
-export function parseDecimal(s: string): number | null {
-  const t = s.trim().replace(",", ".");
-  return t === "" ? null : Number(t);
-}
-
 export function validateMilk(input: MilkInput, today: ISODate = todayISO()): string | null {
   if (!input.record_date) return "Elige el día.";
   if (input.record_date > today) return "El día no puede ser futuro.";
@@ -51,6 +46,7 @@ export function validateMilk(input: MilkInput, today: ISODate = todayISO()): str
   if (input.liters >= 100000) return "Revisa los litros: el número es demasiado grande.";
   if (input.price_per_liter != null && (!Number.isFinite(input.price_per_liter) || input.price_per_liter < 0))
     return "El precio no es válido.";
+  if (input.price_per_liter != null && input.price_per_liter >= 10000) return "Revisa el precio: el número es demasiado grande.";
   return null;
 }
 
@@ -103,12 +99,14 @@ export async function guardarPrecioLeche(desde: ISODate, valor: number, db: Gana
   if (!desde) throw new Error("Elige desde qué día vale.");
   if (desde > todayISO()) throw new Error("El día no puede ser futuro.");
   if (!Number.isFinite(valor) || valor <= 0) throw new Error("Escribe el precio por litro.");
+  if (valor >= 10000) throw new Error("Revisa el precio: el número es demasiado grande.");
   const precio = Math.round(valor * 10000) / 10000;
-  const precios = await leerPrecios(db);
-  if (precioVigente(precios, desde)?.precio_litro !== precio) {
+  await db.transaction("rw", db.precios_leche, db.sync_queue, async () => {
+    const precios = await leerPrecios(db);
+    if (precioVigente(precios, desde)?.precio_litro === precio) return;
     const mismoDia = precios.find((p) => p.vigente_desde === desde);
     await saveRecord("precios_leche", { ...mismoDia, precio_litro: precio, vigente_desde: desde }, db);
-  }
+  });
   return precio;
 }
 
@@ -164,7 +162,7 @@ export async function saveMilk(input: MilkInput, db: GanaderiaDB = getDB()): Pro
         fecha: input.record_date,
         litros: Math.round(input.liters * 100) / 100,
         ...foto,
-        notas: input.notes?.trim() || null,
+        notas: input.notes === undefined ? (existing?.notas ?? null) : input.notes?.trim() || null,
       },
       db,
     );

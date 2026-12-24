@@ -40,23 +40,26 @@ export async function registerMating(input: MatingInput, db: GanaderiaDB = getDB
   const error = validateMating(input);
   if (error) throw new Error(error);
   const out: ReproductiveEvent[] = [];
-  for (const animalId of input.animalIds) {
-    out.push(
-      await saveRecord(
-        "reproductive_events",
-        {
-          animal_id: animalId,
-          event_type: "servicio_inseminacion",
-          bull_name_or_id: input.bull.trim(),
-          metodo_servicio: input.metodo ?? "monta_natural",
-          event_date: input.mating_date,
-          estimated_birth_date: estimateBirth(input.mating_date),
-          calf_id: null,
-          notes: input.notes?.trim() || null,
-        },
-        db,
-      ),
-    );
-  }
+  // Todo o nada: si falla una vaca, no queda el grupo a medias
+  await db.transaction("rw", db.reproductive_events, db.sync_queue, async () => {
+    for (const animalId of input.animalIds) {
+      out.push(
+        await saveRecord(
+          "reproductive_events",
+          {
+            animal_id: animalId,
+            event_type: "servicio_inseminacion",
+            bull_name_or_id: input.bull.trim(),
+            metodo_servicio: input.metodo ?? "monta_natural",
+            event_date: input.mating_date,
+            estimated_birth_date: estimateBirth(input.mating_date),
+            calf_id: null,
+            notes: input.notes?.trim() || null,
+          },
+          db,
+        ),
+      );
+    }
+  });
   return out;
 }

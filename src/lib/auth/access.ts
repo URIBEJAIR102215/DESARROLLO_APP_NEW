@@ -97,12 +97,17 @@ export async function vincularLocales(cuenta: Cuenta, backend: SyncBackend): Pro
       }
 
       let vinculados = 0;
+      // Productos que en la nube tienen otro id: sus aplicaciones y precios usan ese
+      const productos = new Map<string, string>();
       await destino.transaction("rw", [...SYNCED_TABLES.map((t) => destino.table(t)), destino.photos, destino.sync_queue], async () => {
         for (const [tabla, lista] of filas) {
-          for (const fila of lista) {
+          for (const original of lista) {
+            const producto = productos.get(String(original.producto_id));
+            const fila = producto ? { ...original, producto_id: producto } : original;
             const propio = String(fila.id);
             if ((await destino.table(tabla).get(propio)) && !pendientes.has(`${tabla}/${propio}`)) continue;
             const otra = await mismaClave(destino, tabla, fila);
+            if (otra && tabla === "productos_salud") productos.set(propio, String(otra.id));
             if (otra && !masNueva(fila, otra)) continue;
             // Mismo día en la nube con otro id: se usa el de la nube
             const id = otra ? String(otra.id) : propio;

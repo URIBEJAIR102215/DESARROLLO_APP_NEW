@@ -285,6 +285,88 @@ end;
 $$;
 reset role;
 
+-- ---- Historial, fotos sin uso y sesión cerrada desde otro teléfono -----
+-- Si una tabla nueva guarda fotos, hay que sumarla a fotos_sin_uso() (si no, se borrarían)
+do $$
+begin
+  if (select count(*) from information_schema.columns c join information_schema.tables t using (table_schema, table_name)
+      where c.table_schema = 'public' and t.table_type = 'BASE TABLE' and c.column_name ~ '(photo|foto|thumbnail|miniatura).*_url|_url$') <> 12 then
+    raise exception 'FALLA: cambió el número de columnas con fotos: revisa fotos_sin_uso()';
+  end if;
+end;
+$$;
+insert into storage.objects (bucket_id, name, created_at) values
+  ('fotos', '00000000-0000-4000-8000-0000000000a1/animals/00000000-0000-4000-8000-00000000a103/borrada.jpg', now()),
+  ('fotos', '00000000-0000-4000-8000-0000000000a1/animals/00000000-0000-4000-8000-00000000a102/vieja.jpg', now() - interval '40 days'),
+  ('fotos', '00000000-0000-4000-8000-0000000000a1/animals/00000000-0000-4000-8000-00000000a102/actual.jpg', now() - interval '40 days'),
+  ('fotos', '00000000-0000-4000-8000-0000000000a1/animals/00000000-0000-4000-8000-00000000a102/reciente.jpg', now()),
+  ('fotos', '00000000-0000-4000-8000-0000000000d4/animals/00000000-0000-4000-8000-00000000d401/ajena.jpg', now() - interval '40 days');
+insert into auth.sessions (id, user_id) values ('00000000-0000-4000-8000-00000000aaaa', '00000000-0000-4000-8000-0000000000a1');
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","session_id":"00000000-0000-4000-8000-00000000aaaa"}', true);
+set local role authenticated;
+do $$
+declare
+  h public.historial;
+begin
+  update public.animals set photo_url = '00000000-0000-4000-8000-0000000000a1/animals/00000000-0000-4000-8000-00000000a102/actual.jpg', notes = 'Mansa'
+    where id = '00000000-0000-4000-8000-00000000a102';
+  if (select array_agg(split_part(f, '/', 4) order by f) from public.fotos_sin_uso() f) is distinct from array['vieja.jpg', 'borrada.jpg'] then
+    raise exception 'FALLA: la lista de fotos sin uso está mal: %', (select array_agg(f) from public.fotos_sin_uso() f);
+  end if;
+
+  select * into h from public.historial where registro_id = '00000000-0000-4000-8000-00000000a102' order by id desc limit 1;
+  if h.accion <> 'cambio' or h.user_id <> auth.uid() or h.despues ->> 'notes' <> 'Mansa' or h.despues ? 'updated_at' or h.nombre is null then
+    raise exception 'FALLA: el historial no anotó bien el cambio: %', h;
+  end if;
+  if not exists (select 1 from public.historial where accion = 'borro' and nombre = 'Repetida' and tabla = 'animals') then
+    raise exception 'FALLA: el historial no anotó el borrado';
+  end if;
+  if not exists (select 1 from public.historial where user_id = '00000000-0000-4000-8000-0000000000b2') then
+    raise exception 'FALLA: el historial no anotó lo del empleado';
+  end if;
+  if exists (select 1 from public.historial where hacienda_id <> '00000000-0000-4000-8000-0000000000a1') then
+    raise exception 'FALLA: se ve el historial de otra hacienda';
+  end if;
+  begin
+    delete from public.historial;
+    raise exception 'FALLA: la dueña borró el historial';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.historial set nombre = 'x';
+    raise exception 'FALLA: la dueña cambió el historial';
+  exception when insufficient_privilege then null; end;
+end;
+$$;
+reset role;
+
+-- Se cierra esa sesión desde otro teléfono: el permiso que quedaba ya no sirve
+delete from auth.sessions where id = '00000000-0000-4000-8000-00000000aaaa';
+set local role authenticated;
+do $$
+begin
+  if exists (select 1 from public.animals) or exists (select 1 from public.historial) or exists (select 1 from public.fotos_sin_uso())
+     or exists (select 1 from storage.objects where bucket_id = 'fotos') then
+    raise exception 'FALLA: una sesión cerrada todavía ve datos';
+  end if;
+end;
+$$;
+reset role;
+
+-- Un empleado activo no ve el historial (trae dinero) ni la lista de fotos por borrar
+update public.perfiles set activo = true where user_id = '00000000-0000-4000-8000-0000000000b2';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b2","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+begin
+  if not exists (select 1 from public.animals) then raise exception 'FALLA: el empleado activo no ve animales'; end if;
+  if exists (select 1 from public.historial) then raise exception 'FALLA: un empleado ve el historial'; end if;
+  if exists (select 1 from public.fotos_sin_uso()) then raise exception 'FALLA: un empleado ve las fotos por borrar'; end if;
+end;
+$$;
+reset role;
+update public.perfiles set activo = false where user_id = '00000000-0000-4000-8000-0000000000b2';
+
 -- ---- Empleado desactivado: con la misma sesión, ya no ve nada ---------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b2","role":"authenticated"}', true);
 set local role authenticated;
@@ -294,7 +376,7 @@ declare
   n integer;
 begin
   foreach t in array array['haciendas', 'perfiles', 'animals', 'weight_records', 'health_records', 'reproductive_events',
-                           'registros_leche', 'productos_salud', 'solicitudes_baja', 'registros_borrados'] loop
+                           'registros_leche', 'productos_salud', 'solicitudes_baja', 'registros_borrados', 'historial'] loop
     execute format('select count(*) from public.%I', t) into n;
     if n <> 0 then raise exception 'FALLA: un empleado desactivado lee %', t; end if;
   end loop;

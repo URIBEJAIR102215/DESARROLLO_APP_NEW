@@ -31,6 +31,8 @@ function fakeBackend(opts: { failNetworkOn?: string } = {}) {
       calls.push(`photo`);
       files.set(path, blob);
     },
+    fotosSinUso: async () => [],
+    borrarFotos: async () => {},
   };
   return { backend, rows, files, calls };
 }

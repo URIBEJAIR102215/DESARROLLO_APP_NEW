@@ -7,7 +7,7 @@ const revision = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.COMMIT_REF ?? 
 export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } = createSerwistRoute({
   // Todas las pantallas se guardan en el teléfono para abrir sin internet.
   // (Por eso las fichas usan ?id= en vez de rutas dinámicas.)
-  additionalPrecacheEntries: ["/", "/ganado", "/ganado/nuevo", "/ganado/ficha", "/salud", "/peso", "/leche", "/cuenta", "/~offline"].map(
+  additionalPrecacheEntries: ["/", "/ganado", "/ganado/nuevo", "/ganado/ficha", "/salud", "/peso", "/leche", "/cuenta", "/historial", "/~offline"].map(
     (url) => ({ url, revision }),
   ),
   swSrc: "src/app/sw.ts",

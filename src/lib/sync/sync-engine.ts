@@ -4,6 +4,7 @@ import { getDB, type GanaderiaDB } from "@/lib/db/dexie";
 import { enqueue, igual, isLocalPhotoRef, LOCAL_PHOTO_PREFIX, tomar } from "@/lib/db/repository";
 import type { LocalPhoto, SyncQueueItem } from "@/lib/db/types";
 import { juntar, nombresCampos, type Lectora } from "./juntar";
+import { limpiarFotos } from "./limpieza";
 import { borrarFinanzas, descargarTodo, type Marca } from "./pull";
 
 /**
@@ -23,6 +24,9 @@ export interface SyncBackend extends Lectora {
   upsert(table: string, row: Record<string, unknown>): Promise<void>;
   remove(table: string, id: string): Promise<void>;
   uploadPhoto(path: string, blob: Blob): Promise<void>;
+  /** Rutas de fotos de la hacienda que ningún registro usa (máximo 100). Solo le responde al dueño. */
+  fotosSinUso(): Promise<string[]>;
+  borrarFotos(rutas: string[]): Promise<void>;
 }
 
 export type SyncRunResult =
@@ -140,12 +144,19 @@ async function anotarAviso(db: GanaderiaDB, item: SyncQueueItem, fila: Fila, per
 
 let running: Promise<SyncRunResult> | null = null;
 let detenida = false;
+/** Cambia cada vez que se detiene la sync: una corrida vieja que se quedó esperando ya no sigue. */
+let turno = 0;
 
 /** Corta la corrida sin marcar nada como error. */
 class Detenida extends Error {}
-const seguir = () => {
-  if (detenida) throw new Detenida();
-};
+
+/** Comprobación de una corrida: sigue solo si nadie la detuvo y la cuenta es la misma (otra pestaña pudo cerrarla). */
+function vigilar(userId?: string) {
+  const mio = turno;
+  return () => {
+    if (detenida || mio !== turno || (userId && getCuenta()?.user_id !== userId)) throw new Detenida();
+  };
+}
 
 /**
  * Comprueba el acceso, baja lo nuevo y sube lo pendiente en el orden en que se
@@ -169,6 +180,7 @@ export function runSync(backend: SyncBackend | null, db: GanaderiaDB = getDB()):
 /** Espera a que termine la corrida y no deja empezar otra (para cerrar sesión). Devuelve cómo reanudar. */
 export async function detenerSync() {
   detenida = true;
+  turno++;
   // Con señal mala una subida puede tardar: no se espera más de 8 segundos
   await Promise.race([running, new Promise((r) => setTimeout(r, 8000))]);
   return () => {
@@ -179,26 +191,37 @@ export async function detenerSync() {
 async function doSync(backend: SyncBackend | null, db: GanaderiaDB): Promise<SyncRunResult> {
   if (isOffline()) return { state: "sin_internet" };
   if (!backend) return { state: "sin_configurar" };
-  seguir();
-
   const cuenta = getCuenta();
   if (!cuenta) return { state: "sin_sesion" };
+  const seguir = vigilar(cuenta.user_id);
+  seguir();
   const userId = await backend.getUserId();
-  if (userId !== cuenta.user_id) return { state: "sin_sesion" };
+  seguir();
+  if (userId !== cuenta.user_id) {
+    // La nube confirmó que la sesión ya no vale: la app se bloquea hasta entrar otra vez. No se borra nada.
+    if (!userId) guardarCuenta({ ...cuenta, sesion_cerrada: true });
+    return { state: "sin_sesion" };
+  }
 
   // Antes de mover un solo dato: ¿sigue activo y con qué rol?
   const acceso = await backend.miAcceso();
   seguir();
   if (!acceso?.activo || acceso.hacienda_id !== cuenta.hacienda_id) {
-    guardarCuenta({ ...cuenta, activo: false, suspendida: acceso?.suspendida ?? false });
+    guardarCuenta({ ...cuenta, sesion_cerrada: undefined, activo: false, suspendida: acceso?.suspendida ?? false });
     return { state: "sin_acceso" };
   }
   if (acceso.rol !== "dueno" && cuenta.rol === "dueno") await borrarFinanzas(db);
-  guardarCuenta({ ...cuenta, ...acceso, verificado_at: nowISO() });
+  seguir();
+  guardarCuenta({ ...cuenta, ...acceso, sesion_cerrada: undefined, verificado_at: nowISO() });
 
   // Primero bajar: así no se vuelve a subir un animal que el dueño ya borró
   await descargarTodo(db, backend, acceso.rol, seguir);
-  return subirCola(db, backend, acceso.hacienda_id);
+  const r = await subirCola(db, backend, acceso.hacienda_id, seguir);
+  if (r.state === "ok") {
+    // Es solo orden: si falla, los datos ya se guardaron y se intenta en la próxima
+    await limpiarFotos(db, backend, acceso.rol, seguir).catch((e) => console.warn("Limpieza de fotos:", e));
+  }
+  return r;
 }
 
 /**
@@ -233,7 +256,7 @@ async function terminar(db: GanaderiaDB, item: SyncQueueItem, cambios?: Partial<
   });
 }
 
-async function subirCola(db: GanaderiaDB, backend: SyncBackend, haciendaId: string): Promise<SyncRunResult> {
+async function subirCola(db: GanaderiaDB, backend: SyncBackend, haciendaId: string, seguir: () => void): Promise<SyncRunResult> {
   let uploaded = 0;
   let failed = 0;
   let waiting = 0;
@@ -271,7 +294,7 @@ async function subirCola(db: GanaderiaDB, backend: SyncBackend, haciendaId: stri
 
   // Las filas que esperaban fotos pueden subir ahora en una segunda vuelta
   if (waiting > 0 && uploaded > 0) {
-    const again = await subirCola(db, backend, haciendaId);
+    const again = await subirCola(db, backend, haciendaId, seguir);
     if (again.state === "ok") {
       return {
         state: "ok", uploaded: uploaded + again.uploaded, failed: failed + again.failed, waiting: again.waiting,

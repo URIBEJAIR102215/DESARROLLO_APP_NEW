@@ -6,6 +6,7 @@
  */
 import { HEALTH_LABELS } from "@/lib/alerts/alerts";
 import { CATEGORY_LABEL, ORIGEN_LABEL, STATUS_LABEL } from "@/lib/db/animals";
+import { toLocalISODate } from "@/lib/dates/dates";
 import { getDB, type GanaderiaDB } from "@/lib/db/dexie";
 import { methodLabel } from "@/lib/db/weights";
 import type {
@@ -44,8 +45,8 @@ const REPRO_LABEL: Record<ReproEventType, string> = {
 
 const v = <T>(x: T | null | undefined) => (x === undefined || x === "" ? null : x);
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
-/** "2026-12-13T15:20:00Z" → "2026-12-13" (Excel la ordena bien como texto). */
-const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : null);
+/** "2026-12-14T01:20:00Z" → "2026-12-13", el día en el teléfono y no en Londres (Excel la ordena bien como texto). */
+const day = (iso: string | null | undefined) => (iso ? toLocalISODate(new Date(iso)) : null);
 
 /** Arma las 6 hojas (sin Gastos para un empleado). Si viene animalId, solo con lo de ese animal (y sus crías en Nacimientos). */
 export function buildSheets(data: ExportData, animalId?: string, conGastos = true): Sheet[] {

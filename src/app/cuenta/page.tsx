@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CloudUpload, Scale } from "lucide-react";
+import { ArrowLeft, CloudUpload, History, Scale } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { AvisosRespaldo } from "@/components/avisos-respaldo";
@@ -42,6 +42,11 @@ export default function CuentaPage() {
       <AvisosRespaldo />
       <SyncPanel />
       {cuenta?.rol === "dueno" && <EmpleadosPanel />}
+      {cuenta?.rol === "dueno" && (
+        <ButtonLink href="/historial" variant="secundario" Icon={History} className="w-full">
+          Historial de cambios
+        </ButtonLink>
+      )}
       <SessionPanel />
       <ButtonLink href="/peso" variant="secundario" Icon={Scale} className="w-full">
         Peso IA

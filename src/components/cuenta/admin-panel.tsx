@@ -19,6 +19,7 @@ import {
   type SolicitudRecibida,
 } from "@/lib/sync/superadmin";
 import { backend, useAccion } from "./access-panel";
+import { CerrarOtras } from "./cerrar-otras";
 
 type Vista = "solicitudes" | "haciendas" | "correos";
 /** Lo que se está por confirmar en la hoja de abajo */
@@ -274,6 +275,9 @@ export function AdminPanel() {
         </Section>
       )}
 
+      <CerrarOtras>
+        <p className="text-base">Tu cuenta de administrador se cierra en todos los teléfonos menos en este. Para volver a entrar hace falta el código que llega a tu correo.</p>
+      </CerrarOtras>
       <Button
         variant="suave"
         Icon={LogOut}

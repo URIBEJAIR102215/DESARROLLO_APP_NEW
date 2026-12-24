@@ -3,10 +3,13 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { HeartPulse, Milk, Plus, TriangleAlert } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { activeWithdrawals, classifyDue, HEALTH_LABELS } from "@/lib/alerts/alerts";
 import { formatDateEC, todayISO } from "@/lib/dates/dates";
 import { useRol } from "@/lib/auth/session";
 import { getDB } from "@/lib/db/dexie";
+import { patchRecord } from "@/lib/db/repository";
+import { useGuardar } from "@/lib/use-guardar";
 import { money } from "./expenses";
 import { Empty, Section } from "./section";
 
@@ -26,6 +29,8 @@ export function HealthSection({ animalId }: { animalId: string }) {
     [rows, dueno],
     new Map<string, number>(),
   );
+  const [error, setError] = useState<string | null>(null);
+  const { correr } = useGuardar(setError);
   const today = todayISO();
   const withdrawals = activeWithdrawals(rows, today);
 
@@ -57,6 +62,11 @@ export function HealthSection({ animalId }: { animalId: string }) {
           </div>
         </div>
       ))}
+      {error && (
+        <p role="alert" className="text-base font-semibold text-alerta-700">
+          {error}
+        </p>
+      )}
       {rows.length === 0 ? (
         <Empty>Sin registros de salud.</Empty>
       ) : (
@@ -79,6 +89,15 @@ export function HealthSection({ animalId }: { animalId: string }) {
                   <p className={`text-sm font-semibold ${LEVEL_TEXT[classifyDue(h.next_due_date, today)]}`}>
                     Próximo: {formatDateEC(h.next_due_date)}
                   </p>
+                )}
+                {h.next_due_date && !h.completed_at && (
+                  <button
+                    type="button"
+                    onClick={() => void correr(async () => void (await patchRecord("health_records", h.id, { completed_at: new Date().toISOString() })))}
+                    className="min-h-11 text-base font-semibold text-pasto-700 underline"
+                  >
+                    Ya no hace falta este control
+                  </button>
                 )}
               </div>
               <p className="shrink-0 text-sm tabular-nums text-tenue">{formatDateEC(h.event_date)}</p>

@@ -4,9 +4,11 @@
  * se crea una fila por animal con el mismo group_application_id.
  */
 import { getRol } from "@/lib/auth/session";
+import { todayISO } from "@/lib/dates/dates";
 import type { ProcessedPhoto } from "@/lib/images/compress";
 import { getDB, type GanaderiaDB } from "./dexie";
 import { congelarCosto, guardarPrecio, productoPara } from "./productos";
+import { mismaVacuna } from "@/lib/salud/vacunas";
 import { attachPhoto, newId, patchRecord, saveRecord } from "./repository";
 import type { HealthCategory, HealthRecord, ISODate } from "./types";
 
@@ -41,9 +43,11 @@ export interface HealthInput {
   next_category?: HealthCategory | null;
 }
 
-export function validateHealth(input: HealthInput): string | null {
+export function validateHealth(input: HealthInput, today: ISODate = todayISO()): string | null {
   if (input.animalIds.length === 0) return "Elige al menos un animal.";
   if (!input.product_name.trim()) return "Escribe el producto que se aplicó.";
+  const fecha = validarFecha(input.event_date, today);
+  if (fecha) return fecha;
   if (input.next_due_date && input.next_due_date < input.event_date)
     return "El próximo control no puede ser antes de la aplicación.";
   for (const d of [input.withdrawal_days_milk, input.withdrawal_days_meat])
@@ -51,20 +55,38 @@ export function validateHealth(input: HealthInput): string | null {
   return validarProducto(input.producto);
 }
 
+/** Sin fecha, la nube rechazaría el registro y quedaría pendiente para siempre. */
+function validarFecha(fecha: ISODate, today: ISODate): string | null {
+  if (!fecha) return "Elige la fecha de aplicación.";
+  return fecha > today ? "La fecha de aplicación no puede ser futura." : null;
+}
+
+/** Topes de las columnas de la nube (numeric con 2 decimales): más de esto lo rechaza. */
+const ML_MAX = 100_000;
+const PRECIO_MAX = 1_000_000;
+
 export function validarProducto(d?: DatosProducto | null): string | null {
   if (!d) return null;
-  const malo = (n?: number | null) => n != null && (!Number.isFinite(n) || n <= 0);
+  const malo = (n?: number | null) => n != null && (!Number.isFinite(n) || n < 0.01);
   if (malo(d.ml_aplicados)) return "Los ml aplicados deben ser un número mayor que 0.";
   if (malo(d.ml_frasco)) return "Los ml totales del producto deben ser un número mayor que 0.";
   if (d.precio_frasco != null && (!Number.isFinite(d.precio_frasco) || d.precio_frasco < 0)) return "El precio del producto no es válido.";
+  if ((d.ml_aplicados ?? 0) > ML_MAX || (d.ml_frasco ?? 0) > ML_MAX) return "Revisa los ml: el número es demasiado grande.";
+  if ((d.precio_frasco ?? 0) > PRECIO_MAX) return "Revisa el precio: el número es demasiado grande.";
   if (d.precio_frasco != null && !d.ml_frasco) return "Para guardar el precio escribe también los ml totales del producto.";
   return null;
 }
 
+/** Tablas que toca registerHealth(): todo se guarda junto o no se guarda nada. */
+const tablasDeSalud = (db: GanaderiaDB) => [
+  db.health_records, db.productos_salud, db.precios_productos_salud, db.costos_salud, db.photos, db.sync_queue,
+];
+
 /**
  * Guarda el registro para cada animal. Además:
  *  - cierra (completed_at) los controles pendientes anteriores de la misma
- *    categoría, porque esta aplicación es justamente ese control;
+ *    categoría, porque esta aplicación es justamente ese control. En vacunas,
+ *    solo los de la misma vacuna: la de rabia no cumple la de brucelosis;
  *  - en desparasitación y vitaminas, recuerda el producto y, si el dueño puso
  *    el precio, congela el costo de cada aplicación (ver productos.ts).
  */
@@ -74,7 +96,10 @@ export async function registerHealth(input: HealthInput, db: GanaderiaDB = getDB
 
   // Antes de guardar nada, para no dejar el registro a medias
   if (input.producto?.precio_frasco != null && getRol() !== "dueno") throw new Error("Solo el dueño registra precios.");
+  return db.transaction("rw", tablasDeSalud(db), () => guardarSalud(input, db));
+}
 
+async function guardarSalud(input: HealthInput, db: GanaderiaDB): Promise<HealthRecord[]> {
   const datos = input.producto ?? {};
   let productoId: string | null = null;
   if (CON_CATALOGO.includes(input.category)) {
@@ -98,6 +123,7 @@ export async function registerHealth(input: HealthInput, db: GanaderiaDB = getDB
       .filter(
         (h) =>
           (h.next_category ?? h.category) === input.category &&
+          (input.category !== "vacunacion" || mismaVacuna(h.product_name, input.product_name)) &&
           !h.completed_at &&
           !!h.next_due_date &&
           h.event_date <= input.event_date,
@@ -174,12 +200,14 @@ export interface DewormInput extends Omit<HealthInput, "category" | "product_nam
   second_dose_date?: ISODate | null;
 }
 
-export function validateDeworm(input: DewormInput): string | null {
+export function validateDeworm(input: DewormInput, today: ISODate = todayISO()): string | null {
   const needDewormer = input.mode !== "solo_vit";
   const needVitamin = input.mode === "juntas" || input.mode === "solo_vit";
   if (input.animalIds.length === 0) return "Elige al menos un animal.";
   if (needDewormer && !input.dewormer.trim()) return "Escribe el desparasitante que se aplicó.";
   if (needVitamin && !input.vitamin.trim()) return "Escribe la vitamina que se aplicó.";
+  const fecha = validarFecha(input.event_date, today);
+  if (fecha) return fecha;
   if (input.mode === "dosis") {
     if (!input.second_dose_date) return "Elige cuándo toca la vitamina.";
     if (input.second_dose_date <= input.event_date) return "La vitamina debe ir después del desparasitante.";
@@ -213,10 +241,12 @@ export async function registerDeworm(input: DewormInput, db: GanaderiaDB = getDB
   }
   // Juntas: el próximo control va en la desparasitación; la vitamina queda
   // registrada el mismo día, con la misma foto y su propio producto.
-  const a = await registerHealth({ ...common, category: "desparasitacion", product_name: dewormer, producto: dewormerDatos }, db);
-  const b = await registerHealth(
-    { ...common, category: "vitaminas", product_name: vitamin, producto: vitaminDatos, next_due_date: null },
-    db,
-  );
-  return [...a, ...b];
+  return db.transaction("rw", tablasDeSalud(db), async () => {
+    const a = await registerHealth({ ...common, category: "desparasitacion", product_name: dewormer, producto: dewormerDatos }, db);
+    const b = await registerHealth(
+      { ...common, category: "vitaminas", product_name: vitamin, producto: vitaminDatos, next_due_date: null },
+      db,
+    );
+    return [...a, ...b];
+  });
 }

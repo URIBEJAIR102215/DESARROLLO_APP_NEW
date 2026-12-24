@@ -21,7 +21,9 @@ const STYLE: Record<AlertLevel, { text: string; dot: string; word: string }> = {
 function AlertRow({ a, today }: { a: FarmAlert; today: string }) {
   const s = STYLE[a.level];
   const href =
-    a.kind === "salud" ? `/salud?animal=${a.animal_id}&categoria=${a.category}` : `/ganado/ficha?id=${a.animal_id}`;
+    a.kind === "salud"
+      ? `/salud?animal=${a.animal_id}&categoria=${a.category}${a.product ? `&producto=${encodeURIComponent(a.product)}` : ""}`
+      : `/ganado/ficha?id=${a.animal_id}`;
   if (a.priority) {
     // Vaca por parir: máxima prioridad, se ve distinta a todo lo demás
     const d = daysBetween(today, a.date);

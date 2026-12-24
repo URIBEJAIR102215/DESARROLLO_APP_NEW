@@ -147,23 +147,32 @@ create unique index if not exists solicitudes_hacienda_una_pendiente on public.s
 create index if not exists solicitudes_hacienda_user_idx on public.solicitudes_hacienda (user_id, created_at desc);
 create index if not exists solicitudes_hacienda_estado_idx on public.solicitudes_hacienda (estado, created_at);
 
+-- Al cerrar una sesión desde otro teléfono, su permiso (JWT) todavía dura hasta
+-- una hora. Aquí se comprueba que la sesión siga abierta, para cortarlo al instante.
+create or replace function private.sesion_viva()
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select c.sesion is null or exists (select 1 from auth.sessions s where s.id = c.sesion::uuid)
+  from (select nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'session_id' as sesion) c
+$$;
+
 -- Hacienda y rol de quien consulta. Dan null si no tiene perfil, si está
--- desactivado o si su hacienda está suspendida, y con null ninguna política
--- deja pasar. Qué pasa al suspender se decide aquí, en un solo lugar.
+-- desactivado, si su sesión se cerró o si su hacienda está suspendida, y con null
+-- ninguna política deja pasar. Qué pasa al suspender se decide aquí, en un solo lugar.
 -- Son "security definer" para leer perfiles sin pasar por su propia RLS: por
 -- eso las políticas que las usan no caen en recursión infinita.
 create or replace function private.mi_hacienda()
 returns uuid language sql stable security definer set search_path = ''
 as $$
   select p.hacienda_id from public.perfiles p join public.haciendas h on h.id = p.hacienda_id
-  where p.user_id = auth.uid() and p.activo and h.suspendida_at is null
+  where p.user_id = auth.uid() and p.activo and h.suspendida_at is null and private.sesion_viva()
 $$;
 
 create or replace function private.mi_rol()
 returns text language sql stable security definer set search_path = ''
 as $$
   select p.rol from public.perfiles p join public.haciendas h on h.id = p.hacienda_id
-  where p.user_id = auth.uid() and p.activo and h.suspendida_at is null
+  where p.user_id = auth.uid() and p.activo and h.suspendida_at is null and private.sesion_viva()
 $$;
 
 -- =====================================================================
@@ -548,7 +557,26 @@ create table if not exists public.registros_borrados (
 );
 create index if not exists registros_borrados_descarga_idx on public.registros_borrados (hacienda_id, borrado_at);
 
--- ---- 7g. Nada puede apuntar a otra hacienda ---------------------------
+-- ---- 7g. Historial de cambios (solo lo lee el dueño) ------------------
+-- Lo escribe el servidor (sección 9). Nadie puede editarlo ni borrarlo desde la app.
+create table if not exists public.historial (
+  id           bigint generated always as identity primary key,
+  hacienda_id  uuid not null references public.haciendas(id) on delete cascade,
+  tabla        text not null,
+  registro_id  uuid not null,
+  animal_id    uuid,                 -- sin llave foránea: queda aunque el animal se borre
+  nombre       text,                 -- animal, producto o fecha, como se llamaba en ese momento
+  accion       text not null check (accion in ('creo', 'cambio', 'borro')),
+  antes        jsonb,                -- cambio: solo los campos que cambiaron; borro: la fila
+  despues      jsonb,
+  user_id      uuid references auth.users(id) on delete set null,   -- null = el servidor
+  hecho_at     timestamptz not null default now()
+);
+create index if not exists historial_hacienda_idx on public.historial (hacienda_id, id desc);
+create index if not exists historial_animal_idx on public.historial (animal_id, id desc) where animal_id is not null;
+create index if not exists historial_user_idx on public.historial (user_id);
+
+-- ---- 7h. Nada puede apuntar a otra hacienda ---------------------------
 -- Las llaves foráneas no pasan por RLS: se comprueba también la hacienda
 create unique index if not exists animals_id_hacienda_idx on public.animals (id, hacienda_id);
 create unique index if not exists health_id_hacienda_idx  on public.health_records (id, hacienda_id);
@@ -687,6 +715,53 @@ begin
     execute format('drop trigger if exists %I on public.%I', t || '_updated_at', t);
     execute format('create trigger %I before update on public.%I for each row execute function public.set_updated_at()', t || '_updated_at', t);
     execute format('create index if not exists %I on public.%I (hacienda_id, server_updated_at)', t || '_descarga_idx', t);
+  end loop;
+end;
+$$;
+
+-- Historial: quién creó, cambió o borró cada registro
+create or replace function private.anotar_historial()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare
+  -- Lo que pone el servidor no es un cambio de la persona; la miniatura va con su foto
+  v_fuera constant text[] := array['id', 'hacienda_id', 'registrado_por', 'actualizado_por', 'created_at', 'updated_at', 'server_updated_at',
+                                   'costo_ml', 'thumbnail_url', 'miniatura_url', 'photo_taken_at', 'foto_tomada_at'];
+  v_fila jsonb := to_jsonb(case when tg_op = 'DELETE' then old else new end);
+  v_antes jsonb;
+  v_despues jsonb;
+  v_animal uuid := case when tg_table_name = 'animals' then v_fila ->> 'id' else v_fila ->> 'animal_id' end;
+begin
+  if tg_op = 'UPDATE' then
+    select jsonb_object_agg(o.key, o.value), jsonb_object_agg(o.key, n.value) into v_antes, v_despues
+    from jsonb_each(to_jsonb(old)) o join jsonb_each(v_fila) n on n.key = o.key
+    where o.value is distinct from n.value and o.key <> all (v_fuera);
+    if v_antes is null then return null; end if;
+  elsif tg_op = 'DELETE' then
+    v_antes = jsonb_strip_nulls(v_fila - v_fuera);
+  end if;
+
+  insert into public.historial (hacienda_id, tabla, registro_id, animal_id, nombre, accion, antes, despues, user_id)
+  values ((v_fila ->> 'hacienda_id')::uuid, tg_table_name, (v_fila ->> 'id')::uuid, v_animal,
+          coalesce(v_fila ->> 'name',
+                   (select a.name from public.animals a where a.id = v_animal),
+                   (select x.nombre from public.productos_salud x where x.id = (v_fila ->> 'producto_id')::uuid),
+                   v_fila ->> 'nombre', v_fila ->> 'product_name', v_fila ->> 'fecha', v_fila ->> 'vigente_desde'),
+          case tg_op when 'INSERT' then 'creo' when 'UPDATE' then 'cambio' else 'borro' end,
+          v_antes, v_despues, (select u.id from auth.users u where u.id = auth.uid()));
+  return null;
+end;
+$$;
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['animals', 'weight_records', 'health_records', 'expenses', 'reproductive_events',
+                           'registros_leche', 'precios_leche', 'productos_salud', 'precios_productos_salud']
+  loop
+    execute format('drop trigger if exists %I on public.%I', t || '_historial', t);
+    execute format('create trigger %I after insert or update or delete on public.%I for each row execute function private.anotar_historial()', t || '_historial', t);
   end loop;
 end;
 $$;
@@ -1025,6 +1100,33 @@ begin
 end;
 $$;
 
+-- Fotos de la hacienda que ya nadie usa: las de registros borrados, y las que
+-- llevan 30 días sin que ninguna fila las use (se reemplazaron). El margen es por
+-- los teléfonos que subieron la foto y todavía no su registro. La app del dueño
+-- las borra con la API de Storage: Supabase no deja hacerlo desde SQL.
+-- OJO: si una tabla nueva guarda fotos, su columna va también aquí.
+create or replace function public.fotos_sin_uso()
+returns setof text language sql stable security definer set search_path = ''
+as $$
+  with mia as (select private.mi_hacienda() as id where private.mi_rol() = 'dueno'),
+  usadas as (
+    select unnest(array[x.photo_url, x.thumbnail_url]) as ruta from public.animals x, mia where x.hacienda_id = mia.id
+    union all select unnest(array[x.photo_url, x.thumbnail_url]) from public.health_records x, mia where x.hacienda_id = mia.id
+    union all select unnest(array[x.photo_side_url, x.photo_rear_url]) from public.weight_records x, mia where x.hacienda_id = mia.id
+    union all select unnest(array[x.foto_url, x.miniatura_url]) from public.registros_leche x, mia where x.hacienda_id = mia.id
+    union all select unnest(array[x.foto_url, x.miniatura_url]) from public.solicitudes_baja x, mia where x.hacienda_id = mia.id
+    union all select unnest(array[x.photo_url, x.thumbnail_url]) from public.milk_records x, mia where x.hacienda_id = mia.id
+  )
+  select o.name from storage.objects o, mia
+  where o.bucket_id = 'fotos' and (storage.foldername(o.name))[1] = mia.id::text
+    and not exists (select 1 from usadas u where u.ruta = o.name)
+    and (o.created_at < now() - interval '30 days'
+         or exists (select 1 from public.registros_borrados b
+                    where b.hacienda_id = mia.id and b.tabla = (storage.foldername(o.name))[2]
+                      and b.registro_id::text = (storage.foldername(o.name))[3]))
+  order by o.created_at limit 100
+$$;
+
 -- ---- 10b. Pedir una hacienda ------------------------------------------
 
 -- Para quien entró con su correo y no está en ninguna hacienda: si es el
@@ -1106,7 +1208,7 @@ create or replace function private.exigir_superadmin()
 returns void language plpgsql stable security definer set search_path = ''
 as $$
 begin
-  if not exists (select 1 from private.superadmins s where s.user_id = auth.uid()) then
+  if not private.sesion_viva() or not exists (select 1 from private.superadmins s where s.user_id = auth.uid()) then
     raise exception 'Solo el superadmin puede hacer esto' using errcode = '42501';
   end if;
 end;
@@ -1273,7 +1375,7 @@ begin
   -- Se parte de cero: nadie tiene nada y luego se concede lo justo
   foreach t in array array['haciendas', 'perfiles', 'invitaciones_hacienda', 'solicitudes_hacienda', 'animals', 'weight_records', 'health_records',
                            'expenses', 'reproductive_events', 'milk_records', 'registros_leche', 'precios_leche', 'finanzas_leche',
-                           'productos_salud', 'precios_productos_salud', 'costos_salud', 'solicitudes_baja', 'registros_borrados']
+                           'productos_salud', 'precios_productos_salud', 'costos_salud', 'solicitudes_baja', 'registros_borrados', 'historial']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
@@ -1305,6 +1407,9 @@ begin
   execute format('create policy finanzas_leche_reabrir on public.finanzas_leche for delete to authenticated using (%s)', dueno);
   execute format('create policy costos_salud_ver on public.costos_salud for select to authenticated using (%s)', dueno);
 
+  -- Historial: trae también cambios de dinero. Solo lectura, para que nadie lo altere
+  execute format('create policy historial_ver on public.historial for select to authenticated using (%s)', dueno);
+
   -- Catálogo (sin dinero): todos lo leen y agregan productos al registrar; solo el dueño borra
   execute format('create policy productos_salud_ver on public.productos_salud for select to authenticated using (%s)', hacienda);
   execute format('create policy productos_salud_crear on public.productos_salud for insert to authenticated with check (%s)', hacienda);
@@ -1324,7 +1429,7 @@ end;
 $$;
 
 grant select, delete on public.finanzas_leche to authenticated;
-grant select on public.costos_salud, public.registros_borrados to authenticated;
+grant select on public.costos_salud, public.registros_borrados, public.historial to authenticated;
 grant select, insert, update, delete on public.productos_salud to authenticated;
 
 -- Por columnas: no se puede cambiar el rol ni la hacienda, ni leer la huella del código
@@ -1359,10 +1464,10 @@ revoke all on function public.mi_acceso(), public.crear_invitacion(text), public
   public.resolver_solicitud_baja(uuid, boolean, text, boolean), public.cerrar_mes_leche(date),
   public.mi_registro(), public.solicitar_hacienda(text, text, text), public.admin_solicitudes(),
   public.admin_resolver_solicitud(uuid, boolean, text), public.admin_haciendas(), public.admin_suspender_hacienda(uuid, boolean),
-  public.admin_correos_sin_uso(), public.admin_borrar_correos(uuid[]) from public, anon;
+  public.admin_correos_sin_uso(), public.admin_borrar_correos(uuid[]), public.fotos_sin_uso() from public, anon;
 grant execute on function public.mi_acceso(), public.crear_invitacion(text), public.aceptar_invitacion(text),
   public.resolver_solicitud_baja(uuid, boolean, text, boolean), public.cerrar_mes_leche(date),
-  public.mi_registro(), public.solicitar_hacienda(text, text, text) to authenticated;
+  public.mi_registro(), public.solicitar_hacienda(text, text, text), public.fotos_sin_uso() to authenticated;
 -- Las puede llamar cualquiera con sesión, pero cada una comprueba por dentro que sea el superadmin
 grant execute on function public.admin_solicitudes(), public.admin_resolver_solicitud(uuid, boolean, text), public.admin_haciendas(),
   public.admin_suspender_hacienda(uuid, boolean), public.admin_correos_sin_uso(), public.admin_borrar_correos(uuid[]) to authenticated;

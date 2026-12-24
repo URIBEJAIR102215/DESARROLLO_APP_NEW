@@ -2,13 +2,14 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { CircleCheck, Save } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { PhotoPicker } from "@/components/photo-picker";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { formatDateEC, todayISO } from "@/lib/dates/dates";
-import { litros, milkForDate, paraCampo, parseDecimal, saveMilk } from "@/lib/db/milk";
+import { litros, milkForDate, paraCampo, saveMilk } from "@/lib/db/milk";
 import type { ProcessedPhoto } from "@/lib/images/compress";
+import { parseDecimal } from "@/lib/units/numero";
 
 /** Leche del día: la anota el empleado. Sin precio, sin totales y sin resumen del mes. */
 export function RegistroLeche() {
@@ -17,30 +18,34 @@ export function RegistroLeche() {
   const existing = useLiveQuery(async () => (date ? ((await milkForDate(date)) ?? null) : null), [date], null);
   const [liters, setLiters] = useState("");
   const [photo, setPhoto] = useState<ProcessedPhoto | null>(null);
-  const [notes, setNotes] = useState("");
+  // null = no se han tocado: si el día ya tenía notas, se conservan
+  const [notes, setNotes] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
 
   /** Carga en el formulario lo que ya hay de ese día (para corregirlo). */
+  const pedido = useRef("");
   async function loadDay(d: string) {
+    pedido.current = d;
     setDate(d);
     setSaved(null);
     setError(null);
     setPhoto(null);
     const r = d ? await milkForDate(d) : undefined;
+    if (pedido.current !== d) return; // ya eligió otro día mientras se leía este
     setLiters(paraCampo(r?.liters));
-    setNotes(r?.notes ?? "");
+    setNotes(r?.notes ?? null);
   }
 
   async function save() {
     setError(null);
     setSaving(true);
     try {
-      const r = await saveMilk({ record_date: date, liters: parseDecimal(liters) ?? NaN, photo, notes });
+      const r = await saveMilk({ record_date: date, liters: parseDecimal(liters) ?? NaN, photo, notes: notes ?? undefined });
       setSaved(`${formatDateEC(r.record_date)}: ${litros(r.liters)} litros${r.photo_url ? ", con foto." : "."}`);
       setLiters("");
-      setNotes("");
+      setNotes(null);
       setPhoto(null);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
@@ -82,7 +87,7 @@ export function RegistroLeche() {
         <PhotoPicker value={photo} onChange={setPhoto} label="Foto de evidencia (báscula o marca del tacho)" />
         {existing?.photo_url && !photo && <p className="-mt-2 text-base">Este día ya tiene foto. Toma otra solo si quieres cambiarla.</p>}
         <Field label="Notas (opcional)" htmlFor="nleche">
-          <input id="nleche" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
+          <input id="nleche" value={notes ?? existing?.notes ?? ""} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
         </Field>
         {error && (
           <p role="alert" className="rounded-xl bg-alerta-100 px-4 py-3 text-base font-semibold text-alerta-900">

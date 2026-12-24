@@ -138,9 +138,12 @@ export async function patchRecord<T extends SyncedTableName>(
   changes: Partial<SyncedTables[T]>,
   db: GanaderiaDB = getDB(),
 ): Promise<SyncedTables[T]> {
-  const current = (await db.table(table).get(id)) as SyncedTables[T] | undefined;
-  if (!current) throw new Error(`No existe el registro ${id} en ${table}`);
-  return saveRecord(table, { ...current, ...changes, id, created_at: current.created_at }, db);
+  // Leer y guardar en un solo paso: si la sync baja un cambio en medio, no se pisa
+  return db.transaction("rw", db.table(table), db.sync_queue, async () => {
+    const current = (await db.table(table).get(id)) as SyncedTables[T] | undefined;
+    if (!current) throw new Error(`No existe el registro ${id} en ${table}`);
+    return saveRecord(table, { ...current, ...changes, id, created_at: current.created_at }, db);
+  });
 }
 
 /** Borra un registro local y agenda su borrado remoto. */

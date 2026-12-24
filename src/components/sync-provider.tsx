@@ -82,7 +82,13 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void limpiarRestos().catch(() => {});
     const alCambiar = (e: StorageEvent) => {
-      const usuario = (t: string | null) => (t ? (JSON.parse(t) as { user_id: string }).user_id : null);
+      const usuario = (t: string | null) => {
+        try {
+          return t ? (JSON.parse(t) as { user_id: string }).user_id : null;
+        } catch {
+          return null;
+        }
+      };
       if (e.key === "mi-ganado:cuenta" && usuario(e.oldValue) !== usuario(e.newValue)) window.location.reload();
     };
     window.addEventListener("storage", alCambiar);
