@@ -18,7 +18,12 @@ export const MIN_CLAVE = 8;
 /** Revisa cédula y contraseña antes de mandarlas. Devuelve la cédula limpia. */
 export function validarDatos(cedula: string, clave: string, repetida: string): string {
   if (!cedulaValida(cedula)) throw new Error("Revisa la cédula: son 10 números y alguno no coincide.");
+  validarClave(clave, repetida);
+  return limpiarCedula(cedula);
+}
+
+/** Solo la contraseña, para quien sigue sin cédula. */
+export function validarClave(clave: string, repetida: string) {
   if (clave.length < MIN_CLAVE) throw new Error(`La contraseña necesita al menos ${MIN_CLAVE} letras o números.`);
   if (clave !== repetida) throw new Error("Las dos contraseñas no son iguales.");
-  return limpiarCedula(cedula);
 }
