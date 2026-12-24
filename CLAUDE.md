@@ -89,6 +89,9 @@ en el teléfono** y abran sin internet.
 6h. **Sesión, historial y limpieza:** `private.sesion_viva()` corta una sesión cerrada desde otro teléfono y la app se bloquea (`sesion_cerrada`) sin borrar
    nada. `historial` lo escribe un trigger y solo lo lee el dueño. `limpieza.ts` corre una vez al día: si una tabla nueva guarda fotos, suma su
    columna a `fotos_sin_uso()` en `schema.sql` o la nube las borraría.
+6i. **Acceso:** se entra con cédula o correo y contraseña (mínimo 8). El código al correo solo comprueba el correo la primera vez y sirve para crear otra
+   contraseña; el superadmin sigue entrando con código. La cédula vive en `private.datos_acceso` y no la ve nadie más. Para entrar con cédula se llama a la
+   función `supabase/functions/entrar-con-cedula` (publicada con `verify_jwt = false`), que nunca devuelve el correo.
 7. **Todo se escribe primero en Dexie** con `saveRecord()` / `attachPhoto()`; nunca directo a Supabase.
 
 ## 5. UX "Campo-First"

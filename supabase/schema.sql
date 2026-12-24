@@ -139,6 +139,19 @@ create table if not exists private.haciendas_eliminadas (
 alter table private.haciendas_eliminadas enable row level security;
 revoke all on private.haciendas_eliminadas from public, anon, authenticated;
 
+-- Cédula de cada persona y si ya creó su contraseña (la contraseña la guarda Supabase Auth,
+-- nunca esta tabla). Es un dato personal: ni el dueño ni el superadmin la ven. Se borra
+-- sola con la cuenta.
+create table if not exists private.datos_acceso (
+  user_id     uuid primary key references auth.users(id) on delete cascade,
+  cedula      text unique check (cedula ~ '^[0-9]{10}$'),
+  clave_at    timestamptz,
+  intentos    integer not null default 0,   -- cédulas ajenas que probó hoy
+  intentos_el date not null default current_date
+);
+alter table private.datos_acceso enable row level security;
+revoke all on private.datos_acceso from public, anon, authenticated;
+
 -- Pedidos para ser dueño. La app no toca esta tabla: todo pasa por funciones.
 create table if not exists public.solicitudes_hacienda (
   id            uuid primary key default gen_random_uuid(),
@@ -1427,6 +1440,75 @@ begin
 end;
 $$;
 
+-- ---- 10d. Cédula y contraseña -----------------------------------------
+
+create or replace function private.cedula_valida(p text)
+returns boolean language sql immutable set search_path = ''
+as $$
+  select case when p ~ '^[0-9]{10}$' then
+    (substr(p, 1, 2)::int between 1 and 24 or substr(p, 1, 2) = '30')
+    and (10 - (select sum(case when i % 2 = 1 then (d * 2) - case when d > 4 then 9 else 0 end else d end)
+               from (select i, substr(p, i, 1)::int as d from generate_series(1, 9) i) x) % 10) % 10 = substr(p, 10, 1)::int
+  else false end
+$$;
+
+-- Lo propio de quien llama: su cédula y si ya creó su contraseña. Siempre una fila.
+create or replace function public.mis_datos_acceso()
+returns table (cedula text, tiene_clave boolean)
+language sql stable security definer set search_path = ''
+as $$
+  select d.cedula, d.clave_at is not null
+  from (select 1) uno left join private.datos_acceso d on d.user_id = auth.uid()
+$$;
+
+-- Guarda la cédula de quien llama. Contesta 'ok', 'en_uso' o 'muchos': no lanza error en
+-- esos casos para que quede contado el intento (nadie puede probar cédulas sin límite).
+create or replace function public.guardar_cedula(p_cedula text)
+returns text language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_cedula text := regexp_replace(coalesce(p_cedula, ''), '[\s.-]', '', 'g');
+  v_yo uuid := auth.uid();
+  v_intentos integer;
+begin
+  if v_yo is null or not private.sesion_viva() then
+    raise exception 'Primero entra con tu correo' using errcode = '42501';
+  end if;
+  if not private.cedula_valida(v_cedula) then raise exception 'La cédula no es válida'; end if;
+  insert into private.datos_acceso (user_id) values (v_yo) on conflict (user_id) do nothing;
+  update private.datos_acceso
+    set intentos = case when intentos_el = current_date then intentos else 0 end, intentos_el = current_date
+    where user_id = v_yo returning intentos into v_intentos;
+  if v_intentos >= 10 then return 'muchos'; end if;
+  begin
+    update private.datos_acceso set cedula = v_cedula where user_id = v_yo;
+  exception when unique_violation then
+    update private.datos_acceso set intentos = intentos + 1 where user_id = v_yo;
+    return 'en_uso';
+  end;
+  return 'ok';
+end;
+$$;
+
+-- La app avisa que Supabase Auth ya aceptó la contraseña nueva
+create or replace function public.clave_creada()
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if auth.uid() is null then raise exception 'Primero entra con tu correo' using errcode = '42501'; end if;
+  insert into private.datos_acceso (user_id, clave_at) values (auth.uid(), now())
+    on conflict (user_id) do update set clave_at = now();
+end;
+$$;
+
+-- SOLO EL SERVIDOR (función entrar-con-cedula). La app nunca puede llamarla: con ella
+-- se podrían sacar correos ajenos probando cédulas.
+create or replace function public.correo_de_cedula(p_cedula text)
+returns text language sql stable security definer set search_path = ''
+as $$
+  select u.email::text from private.datos_acceso d join auth.users u on u.id = d.user_id where d.cedula = p_cedula
+$$;
+
 -- =====================================================================
 -- 11. VISTA DE APOYO: gasto total por animal (solo dueño)
 -- =====================================================================
@@ -1558,6 +1640,10 @@ grant execute on function public.admin_solicitudes(), public.admin_resolver_soli
   public.admin_suspender_hacienda(uuid, boolean), public.admin_correos_sin_uso(), public.admin_borrar_correos(uuid[]),
   public.admin_eliminar_hacienda(uuid, text), public.admin_fotos_eliminadas() to authenticated;
 grant execute on function public.hacienda_eliminada(uuid) to anon, authenticated;
+revoke all on function public.mis_datos_acceso(), public.guardar_cedula(text), public.clave_creada(),
+  public.correo_de_cedula(text) from public, anon, authenticated;
+grant execute on function public.mis_datos_acceso(), public.guardar_cedula(text), public.clave_creada() to authenticated;
+grant execute on function public.correo_de_cedula(text) to service_role;
 
 -- =====================================================================
 -- 13. STORAGE: bucket privado para fotos

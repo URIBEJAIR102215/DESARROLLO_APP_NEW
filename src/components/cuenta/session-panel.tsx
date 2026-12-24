@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { Link2, LogOut } from "lucide-react";
+import { KeyRound, Link2, LogOut } from "lucide-react";
 import { useState } from "react";
 import { useSync } from "@/components/sync-provider";
 import { Button } from "@/components/ui/button";
@@ -10,9 +10,10 @@ import { Sheet } from "@/components/ui/sheet";
 import { activarCuenta, cerrarSesion, consultarEntrada, contarLocales, revisarPendientes, type Pendientes } from "@/lib/auth/access";
 import { nombreHacienda } from "@/lib/auth/hacienda";
 import { rolDevHabilitado, setRolDev, useCuenta, useRol, type Cuenta, type Rol } from "@/lib/auth/session";
+import { misDatosAcceso, type DatosAcceso } from "@/lib/sync/auth";
 import { isSupabaseConfigured } from "@/lib/sync/supabase-client";
 import { CerrarOtras } from "./cerrar-otras";
-import { backend, LoginForm, registros, useAccion } from "./access-panel";
+import { backend, ClaveForm, DatosForm, LoginForm, registros, useAccion } from "./access-panel";
 import { CambiarNombreHacienda } from "./nombre-hacienda";
 
 const ROL_LABEL: Record<Rol, string> = { dueno: "Dueño", empleado: "Colaborador" };
@@ -38,6 +39,9 @@ function Sesion({ cuenta }: { cuenta: Cuenta }) {
   const { online, lastResult, syncNow } = useSync();
   const { run, busy, error } = useAccion();
   const hacienda = nombreHacienda(cuenta.hacienda);
+  /** Entrar con un código en vez de la contraseña: al renovar la sesión o para crear otra */
+  const [conCodigo, setConCodigo] = useState(false);
+  const [datos, setDatos] = useState<DatosAcceso | null>(null);
   const [salida, setSalida] = useState<Pendientes | null>(null);
   const locales = useLiveQuery(() => contarLocales(), [cuenta.user_id], 0);
   // La sesión venció: se entra otra vez con el mismo correo, sin perder nada
@@ -48,6 +52,10 @@ function Sesion({ cuenta }: { cuenta: Cuenta }) {
       await cerrarSesion({ perderPendientes });
       window.location.reload();
     });
+
+  async function trasCodigo() {
+    setDatos(await misDatosAcceso());
+  }
 
   async function renovar(correo: string | null) {
     const e = await consultarEntrada(backend(), correo);
@@ -65,14 +73,36 @@ function Sesion({ cuenta }: { cuenta: Cuenta }) {
         {ROL_LABEL[cuenta.rol]}
         {hacienda && <> de {hacienda}</>}
       </p>
-      {cuenta.rol === "dueno" && cuenta.activo && !vencida && <CambiarNombreHacienda />}
-      {vencida && (
+      {cuenta.rol === "dueno" && cuenta.activo && !vencida && !conCodigo && <CambiarNombreHacienda />}
+      {vencida && !conCodigo && (
         <>
           <p className="rounded-xl bg-sol-100 p-3 text-base">
-            Tu sesión se cerró. Entra otra vez con tu correo: lo que registraste sigue aquí.{!online && " Necesitas señal."}
+            Tu sesión se cerró. Entra otra vez: lo que registraste sigue aquí.{!online && " Necesitas señal."}
           </p>
-          <LoginForm busy={busy} online={online} run={run} fijo={cuenta.email} onDone={renovar} />
+          <ClaveForm busy={busy} online={online} run={run} fijo={cuenta.email} onDone={renovar} />
         </>
+      )}
+      {conCodigo && !datos && (
+        <>
+          <p className="text-base">Te enviamos un código a tu correo. Con él creas tu contraseña.</p>
+          <LoginForm busy={busy} online={online} run={run} fijo={cuenta.email} onDone={trasCodigo} />
+        </>
+      )}
+      {datos && (
+        <DatosForm
+          email={cuenta.email}
+          cedula={datos.cedula}
+          busy={busy}
+          online={online}
+          run={run}
+          onDone={() => renovar(cuenta.email)}
+          onDespues={() => renovar(cuenta.email)}
+        />
+      )}
+      {!datos && (vencida || cuenta.activo) && (
+        <Button variant="secundario" Icon={KeyRound} disabled={busy || !online} onClick={() => setConCodigo(!conCodigo)}>
+          {conCodigo ? "Volver" : vencida ? "Olvidé o no tengo contraseña" : "Crear o cambiar contraseña"}
+        </Button>
       )}
       {locales > 0 && !vencida && cuenta.rol === "dueno" && cuenta.activo && (
         <>
@@ -93,8 +123,8 @@ function Sesion({ cuenta }: { cuenta: Cuenta }) {
       {!vencida && cuenta.activo && (
         <CerrarOtras>
           <p className="text-base">
-            Tu cuenta se cierra en todos los teléfonos menos en este. En el perdido, la app se bloquea apenas tenga internet y para abrirla hace falta el
-            código que llega a tu correo.
+            Tu cuenta se cierra en todos los teléfonos menos en este. En el perdido, la app se bloquea apenas tenga internet y para abrirla hace falta tu
+            contraseña o el código que llega a tu correo.
           </p>
           <p className="text-base text-tenue">
             Si ese teléfono nunca vuelve a tener internet, la app no se entera: ahí lo protege su clave de pantalla.
