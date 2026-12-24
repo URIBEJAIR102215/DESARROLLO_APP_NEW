@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowLeft, HardHat, KeyRound, Link2, LogIn, LogOut, Mail, Tractor, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, HardHat, KeyRound, Link2, LogIn, LogOut, Mail, Tractor, UserPlus, type LucideIcon } from "lucide-react";
+import { useRef, useState } from "react";
 import { useSync } from "@/components/sync-provider";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
@@ -58,6 +58,22 @@ export function useAccion() {
   return { run, busy, error };
 }
 type Run = ReturnType<typeof useAccion>["run"];
+
+/** Acción secundaria como texto: así en cada pantalla hay un solo botón verde. */
+export function Enlace({ Icon, className = "text-pasto-700", children, ...rest }: { Icon?: LucideIcon } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={`inline-flex min-h-14 items-center justify-center gap-2 self-center rounded-xl px-4 text-base font-semibold active:bg-pasto-100 disabled:text-tenue ${className}`}
+      {...rest}
+    >
+      {Icon && <Icon aria-hidden className="size-5 shrink-0" strokeWidth={2.25} />}
+      {children}
+    </button>
+  );
+}
+const Titulo = ({ children }: { children: React.ReactNode }) => <h2 className="text-xl font-bold">{children}</h2>;
+
 /** Lo que la persona dijo ser. El rol de verdad lo pone la nube. */
 type Quien = Rol | "admin";
 
@@ -114,64 +130,70 @@ export function AccessPanel() {
   if (!ready) return null;
 
   if (!sessionEmail) {
+    const inicio = quien === null && modo === "clave";
     return (
-      <section className="flex flex-col gap-3 tarjeta p-4">
-        {sinSenal}
-        {quien === null && modo === "clave" ? (
+      <>
+        <section className="flex flex-col gap-3 tarjeta p-4">
+          {sinSenal}
+          {inicio ? (
+            <>
+              <Titulo>Entra a tu cuenta</Titulo>
+              <ClaveForm busy={busy} online={online} run={run} onDone={(correo) => continuar(correo, { sinPreguntar: true })} />
+              {error}
+              <Enlace disabled={busy} onClick={() => setModo("codigo")}>
+                Olvidé o no tengo contraseña
+              </Enlace>
+            </>
+          ) : quien === null && modo === "codigo" ? (
+            <>
+              <Titulo>Crea tu contraseña</Titulo>
+              <p className="text-base">Escribe tu correo. Te llega un código y con él creas tu contraseña. Tus datos no se borran.</p>
+              <LoginForm busy={busy} online={online} run={run} onDone={(correo) => continuar(correo, { cambiarClave: true })} />
+              {error}
+              <Enlace Icon={ArrowLeft} disabled={busy} onClick={() => setModo("clave")}>
+                Volver
+              </Enlace>
+            </>
+          ) : quien === null ? (
+            <>
+              <Titulo>¿Cómo vas a usar Mi Ganado?</Titulo>
+              <Button Icon={Tractor} onClick={() => setQuien("dueno")}>
+                Soy el dueño
+              </Button>
+              <Button Icon={HardHat} onClick={() => setQuien("empleado")}>
+                Soy colaborador
+              </Button>
+              <Enlace Icon={ArrowLeft} onClick={() => setModo("clave")}>
+                Volver
+              </Enlace>
+            </>
+          ) : (
+            <>
+              <Titulo>{quien === "admin" ? "Entrar como administrador" : quien === "dueno" ? "Cuenta de dueño" : "Cuenta de colaborador"}</Titulo>
+              <p className="text-base">
+                Escribe tu correo{quien === "admin" && " de administrador"}. Te llega un código para {quien === "admin" ? "entrar" : "comprobar que es tuyo"}.
+                {quien !== "admin" && " Después creas tu contraseña y ya no necesitas más códigos."}
+                {quien === "empleado" && " Al final te pedimos el código que te dio el dueño."}
+              </p>
+              <LoginForm busy={busy} online={online} run={run} onDone={continuar} />
+              {error}
+              <Enlace Icon={ArrowLeft} disabled={busy} onClick={() => setQuien(null)}>
+                Volver
+              </Enlace>
+            </>
+          )}
+        </section>
+        {inicio && (
           <>
-            <ClaveForm busy={busy} online={online} run={run} onDone={(correo) => continuar(correo, { sinPreguntar: true })} />
-            {error}
-            <Button variant="secundario" Icon={KeyRound} disabled={busy} onClick={() => setModo("codigo")}>
-              Olvidé o no tengo contraseña
-            </Button>
-            <Button variant="suave" Icon={UserPlus} disabled={busy} onClick={() => setModo("nuevo")}>
+            <Button variant="secundario" Icon={UserPlus} disabled={busy} onClick={() => setModo("nuevo")}>
               Es mi primera vez
             </Button>
-            <button
-              type="button"
-              onClick={() => setQuien("admin")}
-              className="min-h-14 self-center px-4 text-base text-tenue underline underline-offset-4"
-            >
+            <Enlace className="text-tenue" disabled={busy} onClick={() => setQuien("admin")}>
               Entrar como administrador
-            </button>
-          </>
-        ) : quien === null && modo === "codigo" ? (
-          <>
-            <p className="text-base">Escribe tu correo. Te llega un código y con él creas tu contraseña. Tus datos no se borran.</p>
-            <LoginForm busy={busy} online={online} run={run} onDone={(correo) => continuar(correo, { cambiarClave: true })} />
-            {error}
-            <Button variant="suave" Icon={ArrowLeft} disabled={busy} onClick={() => setModo("clave")}>
-              Volver
-            </Button>
-          </>
-        ) : quien === null ? (
-          <>
-            <p className="text-base">¿Cómo vas a usar Mi Ganado?</p>
-            <Button Icon={Tractor} onClick={() => setQuien("dueno")}>
-              Soy el dueño
-            </Button>
-            <Button variant="secundario" Icon={HardHat} onClick={() => setQuien("empleado")}>
-              Soy colaborador
-            </Button>
-            <Button variant="suave" Icon={ArrowLeft} onClick={() => setModo("clave")}>
-              Volver
-            </Button>
-          </>
-        ) : (
-          <>
-            <p className="text-base">
-              Escribe tu correo{quien === "admin" && " de administrador"}. Te llega un código para {quien === "admin" ? "entrar" : "comprobar que es tuyo"}.
-              {quien !== "admin" && " Después creas tu contraseña y ya no necesitas más códigos."}
-              {quien === "empleado" && " Al final te pedimos el código que te dio el dueño."}
-            </p>
-            <LoginForm busy={busy} online={online} run={run} onDone={continuar} />
-            {error}
-            <Button variant="suave" Icon={ArrowLeft} disabled={busy} onClick={() => setQuien(null)}>
-              Volver
-            </Button>
+            </Enlace>
           </>
         )}
-      </section>
+      </>
     );
   }
 
@@ -289,8 +311,7 @@ export function AccessPanel() {
         </Button>
       )}
       {!preguntarDatos && error}
-      <Button
-        variant="suave"
+      <Enlace
         Icon={LogOut}
         disabled={busy}
         onClick={() =>
@@ -306,7 +327,7 @@ export function AccessPanel() {
         }
       >
         Usar otro correo
-      </Button>
+      </Enlace>
 
       {/* Primera vez del dueño en un teléfono con datos: se pregunta siempre, nunca se vincula solo */}
       <Sheet
@@ -340,18 +361,24 @@ export function AccessPanel() {
   );
 }
 
-/** Casilla anti-robots, solo si está configurada. Cada token sirve una vez: `usar` lo gasta y pide otra. */
+/**
+ * Casilla anti-robots, solo si está configurada. Cada token sirve una vez: `usar` lo gasta y
+ * pide otra. Si la persona toca el botón antes de que la casilla termine, `usar` la espera.
+ */
 function useCasilla(online: boolean) {
-  const [captcha, setCaptcha] = useState<string | null>(null);
+  const token = useRef<string | null>(null);
   const [n, setN] = useState(0);
   return {
-    casilla: TURNSTILE_SITE_KEY && online && <Turnstile key={n} siteKey={TURNSTILE_SITE_KEY} onToken={setCaptcha} />,
-    lista: !TURNSTILE_SITE_KEY || !!captcha,
+    casilla: TURNSTILE_SITE_KEY && online && <Turnstile key={n} siteKey={TURNSTILE_SITE_KEY} onToken={(t) => void (token.current = t)} />,
     async usar(fn: (captcha: string | null) => Promise<void>) {
+      for (let i = 0; TURNSTILE_SITE_KEY && !token.current; i++) {
+        if (i === 50) throw new Error("Falta la casilla de verificación. Márcala si te lo pide y toca el botón otra vez.");
+        await new Promise((ok) => setTimeout(ok, 200));
+      }
       try {
-        await fn(captcha);
+        await fn(token.current);
       } finally {
-        setCaptcha(null);
+        token.current = null;
         setN((x) => x + 1);
       }
     },
@@ -374,13 +401,16 @@ export function ClaveForm({
 }) {
   const [usuario, setUsuario] = useState(fijo ?? "");
   const [clave, setClave] = useState("");
-  const { casilla, lista, usar } = useCasilla(online);
+  const { casilla, usar } = useCasilla(online);
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         void run(async () => {
+          // El botón siempre se ve verde: si falta algo, se dice qué
+          if (!usuario.trim()) throw new Error("Escribe tu cédula o tu correo.");
+          if (!clave) throw new Error("Escribe tu contraseña.");
           await usar((captcha) => entrarConClave(usuario, clave, captcha));
           await onDone((await getSupabase()?.auth.getSession())?.data.session?.user.email ?? null);
         });
@@ -402,7 +432,7 @@ export function ClaveForm({
         <input id="clave" type="password" autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} className={inputClass} />
       </Field>
       {casilla}
-      <Button type="submit" Icon={LogIn} disabled={busy || !online || !lista || !usuario.trim() || !clave}>
+      <Button type="submit" Icon={LogIn} disabled={busy || !online}>
         {busy ? "Entrando…" : "Entrar"}
       </Button>
     </form>
@@ -441,7 +471,7 @@ export function DatosForm({
         });
       }}
     >
-      <h2 className="text-xl font-bold">Crea tu contraseña</h2>
+      <Titulo>Crea tu contraseña</Titulo>
       <p className="text-base">
         Desde ahora entras con tu cédula o tu correo y esta contraseña. Si tienes la app abierta en otro teléfono, ahí te la va a pedir; lo que
         registraste no se borra.
@@ -457,13 +487,13 @@ export function DatosForm({
       <Field label="Repite la contraseña" htmlFor="clave-repetida">
         <input id="clave-repetida" type="password" autoComplete="new-password" value={repetida} onChange={(e) => setRepetida(e.target.value)} className={inputClass} />
       </Field>
-      <Button type="submit" Icon={KeyRound} disabled={busy || !online || !cedula.trim() || !clave || !repetida}>
+      <Button type="submit" Icon={KeyRound} disabled={busy || !online}>
         {busy ? "Guardando…" : "Guardar y entrar"}
       </Button>
       {onDespues && (
-        <Button variant="suave" disabled={busy || !online} onClick={() => run(onDespues)}>
+        <Enlace disabled={busy || !online} onClick={() => run(onDespues)}>
           Dejarlo para después
-        </Button>
+        </Enlace>
       )}
     </form>
   );
@@ -486,7 +516,7 @@ export function LoginForm({
   const [email, setEmail] = useState(fijo ?? "");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"correo" | "codigo">("correo");
-  const { casilla, lista, usar } = useCasilla(online);
+  const { casilla, usar } = useCasilla(online);
 
   if (step === "correo") {
     return (
@@ -505,9 +535,10 @@ export function LoginForm({
         {casilla}
         <Button
           Icon={Mail}
-          disabled={busy || !email.includes("@") || !online || !lista}
+          disabled={busy || !online}
           onClick={() =>
             run(async () => {
+              if (!email.includes("@")) throw new Error("Escribe tu correo completo.");
               await usar((captcha) => sendLoginCode(email, captcha));
               setStep("codigo");
             })
@@ -531,12 +562,21 @@ export function LoginForm({
           className={`${inputClass} text-center text-3xl tracking-[0.4em]`}
         />
       </Field>
-      <Button disabled={busy || code.length < 6} onClick={() => run(async () => { await verifyLoginCode(email, code); await onDone(email.trim()); })}>
+      <Button
+        disabled={busy}
+        onClick={() =>
+          run(async () => {
+            if (code.length < 6) throw new Error("Escribe el código completo que te llegó al correo.");
+            await verifyLoginCode(email, code);
+            await onDone(email.trim());
+          })
+        }
+      >
         Entrar
       </Button>
-      <Button variant="suave" onClick={() => setStep("correo")}>
-        Cambiar correo
-      </Button>
+      <Enlace disabled={busy} onClick={() => setStep("correo")}>
+        {fijo ? "Pedir otro código" : "Cambiar correo"}
+      </Enlace>
     </>
   );
 }
