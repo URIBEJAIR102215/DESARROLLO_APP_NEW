@@ -451,6 +451,36 @@ begin
 end;
 $$;
 
+-- El superadmin sin el código de su app de autenticación (aal1, o sin aal) no puede usar nada
+do $$
+declare
+  v_aal text;
+  v_orden text;
+begin
+  foreach v_aal in array array['{"aal":"aal1"}', '{}'] loop
+    perform set_config('request.jwt.claims',
+      ('{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated"}'::jsonb || v_aal::jsonb)::text, true);
+    set local role authenticated;
+    if not (select superadmin from public.mi_registro()) then raise exception 'FALLA: no se le puede pedir el segundo factor'; end if;
+    foreach v_orden in array array[
+      'select * from public.admin_solicitudes()', 'select * from public.admin_haciendas()', 'select * from public.admin_correos_sin_uso()',
+      'select public.admin_resolver_solicitud(gen_random_uuid(), true)',
+      'select public.admin_suspender_hacienda(''00000000-0000-4000-8000-0000000000d4'', true)',
+      'select public.admin_borrar_correos(array[''00000000-0000-4000-8000-000000000077'']::uuid[])',
+      'select public.admin_eliminar_hacienda(''00000000-0000-4000-8000-0000000000d4'', ''Otra hacienda'')',
+      'select public.admin_fotos_eliminadas()'] loop
+      begin
+        execute v_orden;
+        raise exception 'FALLA: superadmin sin segundo factor pudo hacer: %', v_orden;
+      exception when insufficient_privilege then
+        if sqlerrm not like 'Falta el código%' then raise exception 'FALLA: otro error en %: %', v_orden, sqlerrm; end if;
+      end;
+    end loop;
+    reset role;
+  end loop;
+end;
+$$;
+
 -- Pide su hacienda: datos malos no pasan, y solo hay un pedido pendiente a la vez
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f6","role":"authenticated"}', true);
 set local role authenticated;
@@ -478,7 +508,7 @@ $$;
 reset role;
 
 -- El superadmin rechaza con motivo, y al segundo pedido acepta
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 do $$
 declare
@@ -524,7 +554,7 @@ end;
 $$;
 reset role;
 
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 do $$
 begin
@@ -581,7 +611,7 @@ $$;
 reset role;
 
 -- Reactivada: todo sigue como estaba
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select public.admin_suspender_hacienda('00000000-0000-4000-8000-0000000000a1', false);
 reset role;
@@ -598,7 +628,7 @@ reset role;
 
 -- Un correo = un rol: el superadmin no puede entrar como empleado, y quien
 -- acepta una invitación deja de tener su pedido pendiente
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 do $$
 begin
@@ -650,7 +680,7 @@ end;
 $$;
 reset role;
 
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 do $$
 declare
@@ -692,6 +722,12 @@ begin
   perform set_config('storage.operation', 'storage.object.list', true);
   if exists (select 1 from storage.objects where bucket_id = 'fotos') then raise exception 'FALLA: el superadmin puede listar fotos'; end if;
   perform set_config('storage.operation', 'storage.object.delete_many', true);
+  -- Sin el segundo factor no borra ninguna
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated","aal":"aal1"}', true);
+  delete from storage.objects where bucket_id = 'fotos';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALLA: sin segundo factor borró fotos'; end if;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated","aal":"aal2"}', true);
   delete from storage.objects where bucket_id = 'fotos';
   if exists (select 1 from public.admin_fotos_eliminadas()) then raise exception 'FALLA: quedaron fotos'; end if;
   perform set_config('storage.operation', '', true);
@@ -767,7 +803,7 @@ begin
 end;
 $$;
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 do $$
 begin

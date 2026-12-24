@@ -71,6 +71,15 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
    3. En la app toca *Usar otro correo*, luego *Entrar como administrador*, y entra otra vez con ese correo: se abre su panel, con *Solicitudes*, *Haciendas* y *Correos*.
       La app no avisa cuando llega una solicitud: hay que abrir el panel para verla.
 
+   4. La primera vez, el panel pide conectar una app de autenticación (Google Authenticator, Contraseñas del iPhone u otra). Hazlo
+      enseguida: desde entonces, al entrar pide el código del correo y además el de esa app.
+
+   **Al publicar el segundo factor**, en este orden: primero la app, luego conecta tu app de autenticación en el panel y, cuando ya
+   abra, corre `supabase/schema.sql`. Así nunca te quedas afuera.
+
+   **Si pierdes la app de autenticación**, en SQL Editor (te pedirá conectar una nueva):
+   `delete from auth.mfa_factors where user_id = (select user_id from private.superadmins where user_id = (select id from auth.users where email = '...'));`
+
    Para quitarle el permiso:
    `delete from private.superadmins where user_id = (select id from auth.users where email = '...');`
 
