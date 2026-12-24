@@ -10,6 +10,7 @@ import { AccessPanel } from "./access-panel";
 import { AdminPanel } from "./admin-panel";
 import { HaciendaEliminada } from "./hacienda-eliminada";
 import { PedirNombreHacienda } from "./nombre-hacienda";
+import { SegundoFactor } from "./segundo-factor";
 import { SessionPanel } from "./session-panel";
 
 /**
@@ -29,8 +30,13 @@ export function AccessGate({ children }: { children: React.ReactNode }) {
       </>
     );
 
-  // El superadmin no tiene hacienda: en cualquier ruta ve solo su panel
-  if (acceso === "superadmin") return <AdminPanel />;
+  // El superadmin no tiene hacienda: en cualquier ruta ve solo su panel, después del segundo factor
+  if (acceso === "superadmin")
+    return (
+      <SegundoFactor>
+        <AdminPanel />
+      </SegundoFactor>
+    );
 
   return (
     <main className="acceso mx-auto flex w-full max-w-md flex-1 flex-col gap-5 bg-cal px-4 pb-8 pt-[max(2.5rem,env(safe-area-inset-top))]">
