@@ -45,6 +45,8 @@ export function useAccion() {
   return { run, busy, error };
 }
 type Run = ReturnType<typeof useAccion>["run"];
+/** Lo que la persona dijo ser. El rol de verdad lo pone la nube. */
+type Quien = Rol | "admin";
 
 /**
  * Entrar a una hacienda. Todos entran con su correo; el código de invitación se
@@ -56,7 +58,7 @@ export function AccessPanel() {
   const { online } = useSync();
   const { email: sessionEmail, ready } = useSessionEmail();
   const { run, busy, error } = useAccion();
-  const [quien, setQuien] = useState<Rol | null>(null);
+  const [quien, setQuien] = useState<Quien | null>(null);
   const [invitacion, setInvitacion] = useState("");
   const [entrada, setEntrada] = useState<Entrada | null>(null);
   /** Ya se le avisó que su correo tiene el otro rol, y siguió */
@@ -98,11 +100,18 @@ export function AccessPanel() {
             <Button variant="secundario" Icon={HardHat} onClick={() => setQuien("empleado")}>
               Soy empleado
             </Button>
+            <button
+              type="button"
+              onClick={() => setQuien("admin")}
+              className="min-h-14 self-center px-4 text-base text-tenue underline underline-offset-4"
+            >
+              Entrar como administrador
+            </button>
           </>
         ) : (
           <>
             <p className="text-base">
-              Escribe tu correo. Te llega un código de 6 números para entrar.
+              Escribe tu correo{quien === "admin" && " de administrador"}. Te llega un código de 6 números para entrar.
               {quien === "empleado" && " Si es tu primera vez, después te pedimos el código que te dio el dueño."}
             </p>
             <LoginForm busy={busy} online={online} run={run} onDone={continuar} />
@@ -131,7 +140,11 @@ export function AccessPanel() {
         <>
           {otroRol && (
             <p role="alert" className="rounded-xl bg-sol-100 p-3 text-base">
-              {rol === "empleado" ? (
+              {quien === "admin" ? (
+                <>
+                  Este correo no es de administrador. Está registrado como <strong>{rol === "empleado" ? "empleado" : "dueño"}</strong> de {hacienda}.
+                </>
+              ) : rol === "empleado" ? (
                 <>
                   Este correo está registrado como <strong>empleado</strong> de {hacienda}. No puede entrar como dueño.
                 </>
@@ -154,6 +167,10 @@ export function AccessPanel() {
             {otroRol ? `Entrar como ${rol === "empleado" ? "empleado" : "dueño"}` : `Entrar a ${hacienda}`}
           </Button>
         </>
+      ) : entrada?.estado === "sin_hacienda" && quien === "admin" ? (
+        <p role="alert" className="rounded-xl bg-sol-100 p-3 text-base">
+          Este correo no es de administrador. Para volver a empezar, toca Usar otro correo.
+        </p>
       ) : entrada?.estado === "sin_hacienda" ? (
         <>
           {!(quien !== "empleado" && entrada.solicitud) && <p className="text-base">Este correo todavía no está en ninguna hacienda.</p>}

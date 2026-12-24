@@ -58,14 +58,14 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
    (Supabase la retira en 2027, conviene pasarse a la publishable).
 
 6. **Superadmin** (acepta a los dueños nuevos). Usa un correo que no sea dueño ni empleado:
-   1. Entra una vez en la app con ese correo y su código, sin enviar ninguna solicitud.
+   1. En la app toca *Entrar como administrador* y entra una vez con ese correo y su código. Dirá que todavía no es de administrador.
    2. En SQL Editor:
 
       ```sql
       select private.hacer_superadmin('correo-del-superadmin@ejemplo.com');
       ```
 
-   3. En la app toca *Usar otro correo* y entra otra vez con ese correo: se abre su panel, con *Solicitudes*, *Haciendas* y *Correos*.
+   3. En la app toca *Usar otro correo*, luego *Entrar como administrador*, y entra otra vez con ese correo: se abre su panel, con *Solicitudes*, *Haciendas* y *Correos*.
       La app no avisa cuando llega una solicitud: hay que abrir el panel para verla.
 
    Para quitarle el permiso:
