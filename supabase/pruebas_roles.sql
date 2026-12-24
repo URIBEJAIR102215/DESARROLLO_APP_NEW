@@ -146,6 +146,16 @@ begin
   if (select actualizado_por from public.animals where id = '00000000-0000-4000-8000-00000000a101') <> auth.uid() then
     raise exception 'FALLA: no quedó quién editó';
   end if;
+  update public.weight_records set id = '00000000-0000-4000-8000-00000000b1ff', weight_kg = 401 where weight_kg = 400;
+  if exists (select 1 from public.weight_records where id = '00000000-0000-4000-8000-00000000b1ff')
+     or not exists (select 1 from public.weight_records where weight_kg = 401) then
+    raise exception 'FALLA: el empleado cambió el id de un registro, o no pudo editarlo';
+  end if;
+  insert into public.reproductive_events (id, animal_id, event_type, event_date, actualizado_por)
+    values ('00000000-0000-4000-8000-00000000b2ff', '00000000-0000-4000-8000-00000000a101', 'celo', '2026-10-07', '00000000-0000-4000-8000-0000000000a1');
+  if (select actualizado_por from public.reproductive_events where id = '00000000-0000-4000-8000-00000000b2ff') is not null then
+    raise exception 'FALLA: el empleado puso a otra persona como quien editó';
+  end if;
   if exists (select 1 from public.animals where name = 'Ajena') then raise exception 'FALLA: ve animales de otra hacienda'; end if;
 
   foreach t in array array['expenses', 'milk_records', 'precios_leche', 'finanzas_leche', 'precios_productos_salud', 'costos_salud',

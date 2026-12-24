@@ -702,7 +702,9 @@ begin
   if auth.uid() is not null then
     if tg_op = 'INSERT' then
       new.registrado_por = auth.uid();
+      new.actualizado_por = null;   -- nadie la ha editado todavía: no se acepta lo que mande el teléfono
     else
+      new.id = old.id;   -- cambiarlo dejaría copias viejas en otros teléfonos y no saldría en el historial
       new.registrado_por = old.registrado_por;
       new.created_at = old.created_at;
       new.actualizado_por = auth.uid();
