@@ -146,7 +146,7 @@ create table if not exists private.datos_acceso (
   user_id     uuid primary key references auth.users(id) on delete cascade,
   cedula      text unique check (cedula ~ '^[0-9]{10}$'),
   clave_at    timestamptz,
-  intentos    integer not null default 0,   -- cédulas ajenas que probó hoy
+  intentos    integer not null default 0,   -- cédulas distintas de la suya que mandó hoy
   intentos_el date not null default current_date
 );
 alter table private.datos_acceso enable row level security;
@@ -1462,7 +1462,9 @@ as $$
 $$;
 
 -- Guarda la cédula de quien llama. Contesta 'ok', 'en_uso' o 'muchos': no lanza error en
--- esos casos para que quede contado el intento (nadie puede probar cédulas sin límite).
+-- esos casos para que quede contado el intento. Cuenta todo cambio, también el que sale
+-- bien: si no, se podría averiguar qué cédulas están libres sin límite. Repetir la propia no
+-- cuenta. Dos cuentas nunca quedan con la misma: lo impide el unique de la tabla.
 create or replace function public.guardar_cedula(p_cedula text)
 returns text language plpgsql security definer set search_path = ''
 as $$
@@ -1470,6 +1472,7 @@ declare
   v_cedula text := regexp_replace(coalesce(p_cedula, ''), '[\s.-]', '', 'g');
   v_yo uuid := auth.uid();
   v_intentos integer;
+  v_actual text;
 begin
   if v_yo is null or not private.sesion_viva() then
     raise exception 'Primero entra con tu correo' using errcode = '42501';
@@ -1478,12 +1481,13 @@ begin
   insert into private.datos_acceso (user_id) values (v_yo) on conflict (user_id) do nothing;
   update private.datos_acceso
     set intentos = case when intentos_el = current_date then intentos else 0 end, intentos_el = current_date
-    where user_id = v_yo returning intentos into v_intentos;
-  if v_intentos >= 10 then return 'muchos'; end if;
+    where user_id = v_yo returning intentos, cedula into v_intentos, v_actual;
+  if v_actual = v_cedula then return 'ok'; end if;
+  if v_intentos >= 5 then return 'muchos'; end if;
+  update private.datos_acceso set intentos = intentos + 1 where user_id = v_yo;
   begin
     update private.datos_acceso set cedula = v_cedula where user_id = v_yo;
   exception when unique_violation then
-    update private.datos_acceso set intentos = intentos + 1 where user_id = v_yo;
     return 'en_uso';
   end;
   return 'ok';

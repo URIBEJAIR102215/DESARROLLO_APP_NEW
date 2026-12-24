@@ -771,7 +771,11 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 set local role authenticated;
 do $$
 begin
-  for i in 1..10 loop
+  -- Sin cédula también puede tener contraseña, y no queda unida a la de nadie
+  if public.guardar_cedula('1710034065') <> 'en_uso' then raise exception 'FALLA: dos cuentas con la misma cédula'; end if;
+  perform public.clave_creada();
+  if not exists (select 1 from public.mis_datos_acceso() where cedula is null and tiene_clave) then raise exception 'FALLA: quedó con una cédula ajena'; end if;
+  for i in 1..4 loop
     if public.guardar_cedula('1710034065') <> 'en_uso' then raise exception 'FALLA: dos cuentas con la misma cédula'; end if;
   end loop;
   if public.guardar_cedula('1710034065') <> 'muchos' then raise exception 'FALLA: se pueden probar cédulas sin límite'; end if;
@@ -779,9 +783,22 @@ begin
 end;
 $$;
 reset role;
+-- Los cambios que salen bien también cuentan, y repetir la propia no
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d4","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+begin
+  if public.guardar_cedula('0102030400') <> 'ok' or public.guardar_cedula('0102030418') <> 'ok' or public.guardar_cedula('0102030426') <> 'ok'
+     or public.guardar_cedula('1710034065') <> 'ok' then raise exception 'FALLA: no dejó corregir la cédula'; end if;
+  if public.guardar_cedula('0102030400') <> 'muchos' then raise exception 'FALLA: se pueden probar cédulas libres sin límite'; end if;
+  if public.guardar_cedula('1710034065') <> 'ok' then raise exception 'FALLA: la propia no debe contar'; end if;
+end;
+$$;
+reset role;
 do $$
 begin
   if public.correo_de_cedula('1710034065') is distinct from 'otro@prueba.test' then raise exception 'FALLA: el servidor no encuentra el correo'; end if;
+  if (select count(*) from private.datos_acceso where cedula = '1710034065') <> 1 then raise exception 'FALLA: cédula repetida'; end if;
   if has_function_privilege('anon', 'public.guardar_cedula(text)', 'execute') or has_function_privilege('anon', 'public.correo_de_cedula(text)', 'execute')
      or not has_function_privilege('service_role', 'public.correo_de_cedula(text)', 'execute') then raise exception 'FALLA: permisos de cédula'; end if;
 end;

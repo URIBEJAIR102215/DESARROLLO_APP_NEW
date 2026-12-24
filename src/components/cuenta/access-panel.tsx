@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { activarCuenta, consultarEntrada, type Entrada } from "@/lib/auth/access";
-import { validarDatos } from "@/lib/auth/cedula";
+import { validarClave, validarDatos } from "@/lib/auth/cedula";
 import { nombreHacienda } from "@/lib/auth/hacienda";
 import { getCuenta, guardarSuperadmin, type Rol } from "@/lib/auth/session";
 import {
   aceptarInvitacion,
+  CedulaNoGuardada,
   entrarConClave,
   guardarDatosAcceso,
   misDatosAcceso,
@@ -465,13 +466,20 @@ export function DatosForm({
   const [cedula, setCedula] = useState(inicial ?? "");
   const [clave, setClave] = useState("");
   const [repetida, setRepetida] = useState("");
+  /** La nube no aceptó esa cédula: puede corregirla o seguir solo con su correo */
+  const [sinCedula, setSinCedula] = useState(false);
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         void run(async () => {
-          await guardarDatosAcceso(validarDatos(cedula, clave, repetida), clave);
+          try {
+            await guardarDatosAcceso(validarDatos(cedula, clave, repetida), clave);
+          } catch (e) {
+            setSinCedula(e instanceof CedulaNoGuardada);
+            throw e;
+          }
           await onDone();
         });
       }}
@@ -495,6 +503,21 @@ export function DatosForm({
       <Button type="submit" Icon={KeyRound} disabled={busy || !online}>
         {busy ? "Guardando…" : "Guardar y entrar"}
       </Button>
+      {sinCedula && (
+        <Enlace
+          Icon={Mail}
+          disabled={busy || !online}
+          onClick={() =>
+            run(async () => {
+              validarClave(clave, repetida);
+              await guardarDatosAcceso(null, clave);
+              await onDone();
+            })
+          }
+        >
+          Seguir solo con mi correo
+        </Enlace>
+      )}
       {onDespues && (
         <Enlace disabled={busy || !online} onClick={() => run(onDespues)}>
           Dejarlo para después

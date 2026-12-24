@@ -68,15 +68,23 @@ export async function misDatosAcceso(): Promise<DatosAcceso> {
   return (data as DatosAcceso[] | null)?.[0] ?? { cedula: null, tiene_clave: false };
 }
 
-/** Guarda la cédula y la contraseña. Se llama justo después de escribir el código del correo. */
-export async function guardarDatosAcceso(cedula: string, clave: string) {
+/** La cédula no se pudo guardar, pero la contraseña sí se puede crear para entrar con el correo. */
+export class CedulaNoGuardada extends Error {}
+
+/**
+ * Guarda la cédula y la contraseña. Se llama justo después de escribir el código del correo.
+ * Con `cedula` null crea solo la contraseña y no toca la cédula de nadie.
+ */
+export async function guardarDatosAcceso(cedula: string | null, clave: string) {
   const supabase = getSupabase();
   if (!supabase) throw new Error("Supabase no está configurado");
   // La cédula primero: si ya es de otra cuenta, la contraseña no cambia
-  const { data, error } = await supabase.rpc("guardar_cedula", { p_cedula: cedula });
-  if (error) throw new Error(mensajeBase(error));
-  if (data === "en_uso") throw new Error("Esa cédula ya está registrada con otro correo. Revísala o entra con ese correo.");
-  if (data === "muchos") throw new Error("Demasiados intentos por hoy. Vuelve a probar mañana.");
+  if (cedula !== null) {
+    const { data, error } = await supabase.rpc("guardar_cedula", { p_cedula: cedula });
+    if (error) throw new Error(mensajeBase(error));
+    if (data === "en_uso") throw new CedulaNoGuardada("Esa cédula ya está registrada con otro correo. Revísala o sigue solo con tu correo.");
+    if (data === "muchos") throw new CedulaNoGuardada("Cambiaste la cédula muchas veces hoy. Prueba mañana o sigue solo con tu correo.");
+  }
   const { error: alCambiar } = await supabase.auth.updateUser({ password: clave });
   // "same_password": eligió la que ya tenía, y sirve igual
   if (alCambiar && alCambiar.code !== "same_password") throw new Error(mensajeAuth(alCambiar));
