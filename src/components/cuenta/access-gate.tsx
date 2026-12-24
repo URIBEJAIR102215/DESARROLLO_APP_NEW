@@ -3,8 +3,10 @@
 import { RefreshCw } from "lucide-react";
 import { useSync } from "@/components/sync-provider";
 import { Button } from "@/components/ui/button";
-import { useAcceso } from "@/lib/auth/session";
+import { nombreHacienda } from "@/lib/auth/hacienda";
+import { useAcceso, useCuenta } from "@/lib/auth/session";
 import { AccessPanel } from "./access-panel";
+import { AdminPanel } from "./admin-panel";
 import { PedirNombreHacienda } from "./nombre-hacienda";
 import { SessionPanel } from "./session-panel";
 
@@ -15,6 +17,7 @@ import { SessionPanel } from "./session-panel";
  */
 export function AccessGate({ children }: { children: React.ReactNode }) {
   const acceso = useAcceso();
+  const cuenta = useCuenta();
   const { online, syncing, syncNow } = useSync();
   if (acceso === "abierto")
     return (
@@ -24,13 +27,18 @@ export function AccessGate({ children }: { children: React.ReactNode }) {
       </>
     );
 
+  // El superadmin no tiene hacienda: en cualquier ruta ve solo su panel
+  if (acceso === "superadmin") return <AdminPanel />;
+
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 bg-cal px-4 pb-8 pt-[max(2.5rem,env(safe-area-inset-top))]">
       <h1 className="text-3xl font-extrabold">Mi Ganado</h1>
-      {acceso === "desactivado" ? (
+      {acceso === "desactivado" || acceso === "suspendida" ? (
         <>
           <p className="rounded-2xl bg-alerta-100 p-4 text-base font-semibold text-alerta-900">
-            Tu acceso a la hacienda está desactivado. Habla con el dueño para que lo active.
+            {acceso === "suspendida"
+              ? `${nombreHacienda(cuenta?.hacienda) ?? "Tu hacienda"} está suspendida. Los datos no se borraron: siguen guardados y vuelven cuando se reactive.`
+              : "Tu acceso a la hacienda está desactivado. Habla con el dueño para que lo active."}
           </p>
           <Button Icon={RefreshCw} disabled={!online || syncing} onClick={() => void syncNow()}>
             {syncing ? "Comprobando…" : "Volver a comprobar"}

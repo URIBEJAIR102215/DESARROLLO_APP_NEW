@@ -100,6 +100,16 @@ tests/                       Pruebas con Vitest
 5. Con Supabase conectado (`DEPLOY.md`), la app abre en la pantalla de acceso y el dueño invita en **Respaldo > Empleados**.
    El selector no existe en la app publicada.
 
+## Cómo probar el superadmin
+
+Necesita Supabase conectado y un correo con el permiso (`DEPLOY.md`, paso 1.6).
+
+1. Con un correo nuevo toca **Soy el dueño** y envía la solicitud: dice "Tu solicitud está en revisión".
+2. Con el correo del superadmin, en **Solicitudes**, recházala con un motivo. La persona toca **Comprobar**, lee el motivo y puede
+   enviarla otra vez. Acéptala: al comprobar, entra a su hacienda.
+3. En **Haciendas** suspende esa hacienda: al dueño y a sus empleados se les bloquea la app. Reactívala y todo sigue igual.
+4. En **Correos** salen los que nunca escribieron su código (1 día) o llevan 7 días sin hacienda. Se borran con un botón.
+
 ## Comandos
 
 ```bash

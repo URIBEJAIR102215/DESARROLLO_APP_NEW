@@ -26,7 +26,7 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
    o `East US`) → guarda la contraseña de la base en un lugar seguro.
 2. **Crear tablas, seguridad y bucket:** SQL Editor → New query → pega TODO `supabase/schema.sql` → Run.
    Debe terminar sin errores. Se puede correr más de una vez sin dañar nada.
-   - Comprueba en *Table Editor* que existen `animals`, `registros_leche`, `perfiles` y `solicitudes_baja` (son 17
+   - Comprueba en *Table Editor* que existen `animals`, `registros_leche`, `perfiles` y `solicitudes_baja` (son 18
      tablas en total), y en *Storage* el bucket privado `fotos`.
    - **Si ya tenías datos en la nube**, baja antes un respaldo de la base. El archivo los conserva y deja a cada cuenta
      que ya tenía registros como dueña de su propia hacienda.
@@ -57,16 +57,30 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
    Si tu proyecto es viejo y solo ves la *anon key*, sirve igual en `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    (Supabase la retira en 2027, conviene pasarse a la publishable).
 
-6. **Crear la cuenta del dueño** (una sola vez, no hace falta si ya tenía datos en la nube). La app no permite hacerse
-   dueño, se hace aquí:
-   1. El dueño entra una vez en la app con su correo y su código. Le dirá que no está en ninguna hacienda.
+6. **Superadmin** (acepta a los dueños nuevos). Usa un correo que no sea dueño ni empleado:
+   1. Entra una vez en la app con ese correo y su código, sin enviar ninguna solicitud.
+   2. En SQL Editor:
+
+      ```sql
+      select private.hacer_superadmin('correo-del-superadmin@ejemplo.com');
+      ```
+
+   3. En la app toca *Usar otro correo* y entra otra vez con ese correo: se abre su panel, con *Solicitudes*, *Haciendas* y *Correos*.
+      La app no avisa cuando llega una solicitud: hay que abrir el panel para verla.
+
+   Para quitarle el permiso:
+   `delete from private.superadmins where user_id = (select id from auth.users where email = '...');`
+
+   **Cuentas de dueño:** la persona entra con *Soy el dueño*, envía su nombre, hacienda y teléfono, y espera a que el superadmin
+   la acepte. También se puede crear a mano, sin solicitud:
+   1. El dueño entra una vez en la app con su correo y su código. Le saldrá el formulario de solicitud: no hace falta llenarlo.
    2. En SQL Editor, con su correo y el nombre de la finca:
 
       ```sql
       select private.crear_hacienda('correo-del-dueno@ejemplo.com', 'Hacienda La Esperanza');
       ```
 
-   3. En la app toca *Comprobar*. Si el teléfono ya tenía datos, pregunta si los vincula a la finca.
+   3. En la app cierra y vuelve a abrir, y toca *Continuar*. Si el teléfono ya tenía datos, pregunta si los vincula a la finca.
    4. El nombre se puede cambiar después: el dueño lo hace en *Respaldo > Cambiar nombre*. Si quedó el
       texto de ejemplo, la app se lo pregunta al entrar.
 
@@ -106,14 +120,14 @@ por eso se usa un túnel. Hazlo con los pasos 1.1 a 1.5 ya listos.
 
    Muestra un link `https://algo.trycloudflare.com`. Cambia cada vez que lo abres. Ese link solo sirve mientras la PC y la
    terminal sigan abiertas. No hace falta ponerlo en Supabase, porque se entra con código y no con link.
-5. **Tu cuenta de dueño (en la PC):** abre `http://localhost:3000` → *Soy el dueño* → tu correo → código. Dirá que no estás
-   en ninguna hacienda. En SQL Editor:
+5. **Tu cuenta de dueño (en la PC):** abre `http://localhost:3000` → *Soy el dueño* → tu correo → código. Saldrá el
+   formulario de solicitud. En SQL Editor:
 
    ```sql
    select private.crear_hacienda('tu-correo@ejemplo.com', 'Hacienda La Esperanza');
    ```
 
-   Vuelve a la app y toca *Comprobar*: debe decir "Dueño de La Esperanza". Si ese navegador ya tenía datos `Sin respaldo`,
+   Recarga la app y toca *Continuar*: en *Respaldo* debe decir "Dueño de La Esperanza". Si ese navegador ya tenía datos `Sin respaldo`,
    pregunta si los vinculas.
 6. **Invitar al empleado:** *Respaldo > Empleados > Invitar empleado* → nombre → *Crear código*. Anota el código
    (un solo uso, vence en 7 días).
@@ -200,6 +214,9 @@ Queda con ícono propio y abre a pantalla completa, sin barra del navegador.
 - **Al publicar la versión con roles:** corre `supabase/schema.sql` justo antes de fusionar, aunque ya lo hayas corrido.
   Así se copia la leche que subió la versión anterior. Quien ya tenía sesión debe abrir Respaldo y tocar *Continuar*.
 - Si se cambia `supabase/schema.sql`, corre el archivo otra vez en el SQL Editor **antes** de fusionar (el PR lo avisa).
+
+- **Al publicar la versión con superadmin:** corre `supabase/schema.sql` **antes** de fusionar. La app nueva pregunta a la nube por
+  `mi_registro()`, y sin esa función un correo sin hacienda ve un error. La versión anterior de la app sigue funcionando con el esquema nuevo.
 
 ## 7. Si algo sale mal
 

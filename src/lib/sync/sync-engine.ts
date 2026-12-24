@@ -1,4 +1,5 @@
 import { getCuenta, guardarCuenta, type Acceso } from "@/lib/auth/session";
+import type { Registro } from "./solicitud-hacienda";
 import { getDB, type GanaderiaDB } from "@/lib/db/dexie";
 import { enqueue, isLocalPhotoRef, LOCAL_PHOTO_PREFIX } from "@/lib/db/repository";
 import type { LocalPhoto, SyncQueueItem } from "@/lib/db/types";
@@ -14,6 +15,8 @@ export interface SyncBackend {
   getUserId(): Promise<string | null>;
   /** Rol y hacienda de quien tiene la sesión, según el servidor. null = sin hacienda. */
   miAcceso(): Promise<Acceso | null>;
+  /** Para quien no está en ninguna hacienda: si es el superadmin y cómo va su solicitud de dueño. */
+  miRegistro(): Promise<Registro>;
   /** Siguiente página de una tabla, en orden, después de la marca. */
   descargar(table: string, desde: Marca | null): Promise<Record<string, unknown>[]>;
   upsert(table: string, row: Record<string, unknown>): Promise<void>;
@@ -26,7 +29,7 @@ export type SyncRunResult =
   | { state: "sin_configurar" }
   /** No hay cuenta en este teléfono, o su sesión venció y hay que entrar otra vez */
   | { state: "sin_sesion" }
-  /** El dueño desactivó a esta persona: no se sube ni se baja nada */
+  /** El dueño desactivó a esta persona, o la hacienda está suspendida: no se sube ni se baja nada */
   | { state: "sin_acceso" }
   | { state: "error"; message: string }
   | { state: "ok"; uploaded: number; failed: number; waiting: number };
@@ -149,7 +152,7 @@ async function doSync(backend: SyncBackend | null, db: GanaderiaDB): Promise<Syn
   const acceso = await backend.miAcceso();
   seguir();
   if (!acceso?.activo || acceso.hacienda_id !== cuenta.hacienda_id) {
-    guardarCuenta({ ...cuenta, activo: false });
+    guardarCuenta({ ...cuenta, activo: false, suspendida: acceso?.suspendida ?? false });
     return { state: "sin_acceso" };
   }
   if (acceso.rol !== "dueno" && cuenta.rol === "dueno") await borrarFinanzas(db);

@@ -3,6 +3,7 @@ import type { Acceso } from "@/lib/auth/session";
 import { esSinSenal, mensajeBase, type ErrorNube } from "./errores";
 import { columnasDe, FILAS_POR_PAGINA } from "./pull";
 import { getSupabase, PHOTO_BUCKET } from "./supabase-client";
+import { aRegistro, type FilaRegistro } from "./solicitud-hacienda";
 import { NetworkError, type SyncBackend } from "./sync-engine";
 
 /** Distingue "no hay red" de un error real (validación, permisos...). */
@@ -41,6 +42,11 @@ export function createSupabaseBackend(supabase: SupabaseClient | null = getSupab
       const { data, error } = await supabase.rpc("mi_acceso");
       wrap(error);
       return (data as Acceso[] | null)?.[0] ?? null;
+    },
+    async miRegistro() {
+      const { data, error } = await supabase.rpc("mi_registro");
+      wrap(error);
+      return aRegistro((data as FilaRegistro[] | null)?.[0]);
     },
     async descargar(table, desde) {
       const { hora, id } = columnasDe(table);

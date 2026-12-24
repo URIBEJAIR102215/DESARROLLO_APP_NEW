@@ -2,12 +2,13 @@
 -- Pruebas de permisos de schema.sql
 -- ---------------------------------------------------------------------
 -- Cómo usarlas: Supabase > SQL Editor > New query > pegar todo > Run.
--- Crea 4 cuentas falsas, prueba como cada una y al final hace ROLLBACK: no
+-- Crea 9 cuentas falsas, prueba como cada una y al final hace ROLLBACK: no
 -- queda nada guardado. Si algo falla, se detiene con un error que empieza
 -- con "FALLA". Si termina sin errores, todo pasó.
 --
 -- Personas: a1 = dueña, b2 = empleado, c3 = extraño sin perfil,
---           d4 = dueño de OTRA hacienda
+--           d4 = dueño de OTRA hacienda, e5 = superadmin, f6 = pide ser dueño,
+--           77 = nunca confirmó su correo, 88 = entró y no volvió, 99 = recién llegado
 -- =====================================================================
 begin;
 
@@ -321,6 +322,225 @@ begin
 end;
 $$;
 
+-- ---- Superadmin y solicitudes de dueño --------------------------------
+insert into auth.users (id, email, email_confirmed_at, created_at, last_sign_in_at) values
+  ('00000000-0000-4000-8000-0000000000e5', 'admin@prueba.test', now(), now() - interval '90 days', now() - interval '60 days'),
+  ('00000000-0000-4000-8000-0000000000f6', 'nuevo@prueba.test', now(), now() - interval '90 days', now() - interval '60 days'),
+  ('00000000-0000-4000-8000-000000000077', 'bot@prueba.test', null, now() - interval '2 days', null),
+  ('00000000-0000-4000-8000-000000000088', 'viejo@prueba.test', now(), now() - interval '30 days', now() - interval '20 days'),
+  ('00000000-0000-4000-8000-000000000099', 'reciente@prueba.test', null, now(), null);
+do $$
+begin
+  begin
+    perform private.hacer_superadmin('duena@prueba.test');
+    raise exception 'FALLA: una dueña quedó de superadmin';
+  exception when raise_exception then if sqlerrm like 'FALLA%' then raise; end if; end;
+end;
+$$;
+select private.hacer_superadmin('admin@prueba.test');
+
+-- Ni un extraño, ni una dueña, pueden usar las funciones del superadmin
+do $$
+declare
+  v_quien text;
+  v_orden text;
+begin
+  foreach v_quien in array array['00000000-0000-4000-8000-0000000000c3', '00000000-0000-4000-8000-0000000000a1'] loop
+    perform set_config('request.jwt.claims', json_build_object('sub', v_quien, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    foreach v_orden in array array[
+      'select * from public.admin_solicitudes()', 'select * from public.admin_haciendas()', 'select * from public.admin_correos_sin_uso()',
+      'select public.admin_resolver_solicitud(gen_random_uuid(), true)',
+      'select public.admin_suspender_hacienda(''00000000-0000-4000-8000-0000000000d4'', true)',
+      'select public.admin_borrar_correos(array[''00000000-0000-4000-8000-000000000077'']::uuid[])',
+      'select private.hacer_superadmin(''extrano@prueba.test'')', 'select * from private.correos_sin_uso()',
+      'insert into private.superadmins (user_id) values (auth.uid())', 'select * from private.superadmins',
+      'select * from public.solicitudes_hacienda',
+      'insert into public.solicitudes_hacienda (user_id, nombre, hacienda, telefono, estado) values (auth.uid(), ''Yo'', ''Mía'', ''0999999999'', ''aprobada'')',
+      'update public.haciendas set suspendida_at = null'] loop
+      begin
+        execute v_orden;
+        raise exception 'FALLA: % pudo hacer: %', v_quien, v_orden;
+      exception when insufficient_privilege then null; end;
+    end loop;
+    if (select superadmin from public.mi_registro()) then raise exception 'FALLA: mi_registro dice superadmin'; end if;
+    reset role;
+  end loop;
+end;
+$$;
+
+-- Pide su hacienda: datos malos no pasan, y solo hay un pedido pendiente a la vez
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f6","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+begin
+  begin
+    perform public.solicitar_hacienda('Rosa', 'El Rosal', 'no tengo');
+    raise exception 'FALLA: aceptó un teléfono malo';
+  exception when raise_exception then if sqlerrm like 'FALLA%' then raise; end if; end;
+  begin
+    perform public.solicitar_hacienda('Rosa', '   ', '0991234567');
+    raise exception 'FALLA: aceptó una hacienda sin nombre';
+  exception when raise_exception then if sqlerrm like 'FALLA%' then raise; end if; end;
+  perform public.solicitar_hacienda(' Rosa  Vera ', 'El  Rosal', '+593 99-123-4567');
+  if (select (estado, nombre, hacienda, telefono)::text from public.mi_registro()) <> '(pendiente,"Rosa Vera","El Rosal",+593991234567)' then
+    raise exception 'FALLA: la solicitud no quedó bien guardada';
+  end if;
+  begin
+    perform public.solicitar_hacienda('Rosa', 'Otra', '0991234567');
+    raise exception 'FALLA: dos solicitudes pendientes';
+  exception when raise_exception then if sqlerrm like 'FALLA%' then raise; end if; end;
+  if exists (select 1 from public.mi_acceso()) then raise exception 'FALLA: entró sin que la acepten'; end if;
+end;
+$$;
+reset role;
+
+-- El superadmin rechaza con motivo, y al segundo pedido acepta
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare
+  t text;
+  n integer;
+  v_id uuid;
+begin
+  if not (select superadmin from public.mi_registro()) then raise exception 'FALLA: no reconoce al superadmin'; end if;
+  -- No ve nada del trabajo de las haciendas
+  foreach t in array array['haciendas', 'perfiles', 'animals', 'weight_records', 'health_records', 'reproductive_events', 'expenses',
+                           'milk_records', 'registros_leche', 'precios_leche', 'finanzas_leche', 'productos_salud',
+                           'precios_productos_salud', 'costos_salud', 'solicitudes_baja', 'registros_borrados', 'animal_expense_totals'] loop
+    execute format('select count(*) from (select 1 from public.%I) x', t) into n;
+    if n <> 0 then raise exception 'FALLA: el superadmin lee %', t; end if;
+  end loop;
+  if (select count(*) from storage.objects where bucket_id = 'fotos') <> 0 then raise exception 'FALLA: el superadmin ve fotos'; end if;
+  begin
+    perform public.solicitar_hacienda('Admin', 'Mía', '0991234567');
+    raise exception 'FALLA: el superadmin pidió ser dueño';
+  exception when raise_exception then if sqlerrm like 'FALLA%' then raise; end if; end;
+
+  select id into v_id from public.admin_solicitudes() where estado = 'pendiente' and correo = 'nuevo@prueba.test';
+  begin
+    perform public.admin_resolver_solicitud(v_id, false, '  ');
+    raise exception 'FALLA: rechazó sin motivo';
+  exception when raise_exception then if sqlerrm like 'FALLA%' then raise; end if; end;
+  perform public.admin_resolver_solicitud(v_id, false, 'No contesta el teléfono');
+  begin
+    perform public.admin_resolver_solicitud(v_id, true);
+    raise exception 'FALLA: respondió dos veces';
+  exception when raise_exception then if sqlerrm like 'FALLA%' then raise; end if; end;
+end;
+$$;
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f6","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+begin
+  if (select (estado, motivo)::text from public.mi_registro()) <> '(rechazada,"No contesta el teléfono")' then raise exception 'FALLA: no ve el motivo'; end if;
+  perform public.solicitar_hacienda('Rosa Vera', 'El Rosal', '0991234567');
+end;
+$$;
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+begin
+  perform public.admin_resolver_solicitud((select id from public.admin_solicitudes() where estado = 'pendiente' and correo = 'nuevo@prueba.test'), true);
+  if (select (nombre, dueno, correo, telefono, empleados)::text from public.admin_haciendas() where id = '00000000-0000-4000-8000-0000000000f6')
+     <> '("El Rosal","Rosa Vera",nuevo@prueba.test,0991234567,0)' then
+    raise exception 'FALLA: la hacienda aceptada no quedó bien';
+  end if;
+
+  -- Limpieza: salen el que no confirmó y el que no volvió; no el reciente, ni dueños, ni el superadmin
+  if (select array_agg(correo order by correo) from public.admin_correos_sin_uso() where correo like '%@prueba.test')
+     is distinct from array['bot@prueba.test', 'viejo@prueba.test'] then
+    raise exception 'FALLA: la lista de correos sin uso está mal';
+  end if;
+  if public.admin_borrar_correos(array['00000000-0000-4000-8000-000000000077', '00000000-0000-4000-8000-000000000099',
+       '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000e5']::uuid[]) <> 1 then
+    raise exception 'FALLA: borró correos que no debía';
+  end if;
+
+  perform public.admin_suspender_hacienda('00000000-0000-4000-8000-0000000000f6', true);
+  perform public.admin_suspender_hacienda('00000000-0000-4000-8000-0000000000a1', true);
+  if (select count(*) from public.admin_haciendas() where suspendida_at is not null and id::text like '00000000-0000-4000-8000-%') <> 2 then
+    raise exception 'FALLA: no quedaron suspendidas';
+  end if;
+end;
+$$;
+reset role;
+
+-- Hacienda suspendida: la dueña no lee, no escribe y no se reactiva sola
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare
+  n integer;
+begin
+  if (select (activo, suspendida)::text from public.mi_acceso()) <> '(f,t)' then raise exception 'FALLA: mi_acceso no avisa la suspensión'; end if;
+  if exists (select 1 from public.animals) or exists (select 1 from public.expenses) or exists (select 1 from public.haciendas) then
+    raise exception 'FALLA: una hacienda suspendida lee datos';
+  end if;
+  if exists (select 1 from storage.objects where bucket_id = 'fotos') then raise exception 'FALLA: una hacienda suspendida ve fotos'; end if;
+  begin
+    insert into public.animals (hacienda_id, name, category) values ('00000000-0000-4000-8000-0000000000a1', 'Tarde', 'vaca');
+    raise exception 'FALLA: una hacienda suspendida registró';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.crear_invitacion('Nuevo');
+    raise exception 'FALLA: una hacienda suspendida invitó';
+  exception when insufficient_privilege then null; end;
+  update public.haciendas set nombre = 'Otro';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALLA: una hacienda suspendida cambió su nombre'; end if;
+end;
+$$;
+reset role;
+
+-- Reactivada: todo sigue como estaba
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated"}', true);
+set local role authenticated;
+select public.admin_suspender_hacienda('00000000-0000-4000-8000-0000000000a1', false);
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+begin
+  if (select (activo, suspendida)::text from public.mi_acceso()) <> '(t,f)' then raise exception 'FALLA: no se reactivó'; end if;
+  if not exists (select 1 from public.animals) or not exists (select 1 from public.expenses) then raise exception 'FALLA: suspender borró datos'; end if;
+  perform set_config('prueba.codigo2', (select codigo from public.crear_invitacion('Luis')), true);
+end;
+$$;
+reset role;
+
+-- Un correo = un rol: el superadmin no puede entrar como empleado, y quien
+-- acepta una invitación deja de tener su pedido pendiente
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+begin
+  perform public.aceptar_invitacion(current_setting('prueba.codigo2'));
+  raise exception 'FALLA: el superadmin entró como empleado';
+exception when raise_exception then if sqlerrm like 'FALLA%' then raise; end if;
+end;
+$$;
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c3","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+begin
+  perform public.solicitar_hacienda('Luis', 'La Loma', '0987654321');
+  perform public.aceptar_invitacion(current_setting('prueba.codigo2'));
+  if (select estado from public.mi_registro()) is not null then raise exception 'FALLA: quedó un pedido pendiente de un empleado'; end if;
+  begin
+    perform public.solicitar_hacienda('Luis', 'La Loma', '0987654321');
+    raise exception 'FALLA: un empleado pidió ser dueño';
+  exception when raise_exception then if sqlerrm like 'FALLA%' then raise; end if; end;
+end;
+$$;
+reset role;
+
 -- ---- Sin sesión (anon) ------------------------------------------------
 set local role anon;
 do $$
@@ -332,6 +552,14 @@ begin
   begin
     perform public.mi_acceso();
     raise exception 'FALLA: sin sesión se pueden llamar funciones';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.admin_haciendas();
+    raise exception 'FALLA: sin sesión se llama al superadmin';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.solicitar_hacienda('X', 'Y', '0999999999');
+    raise exception 'FALLA: sin sesión se pide una hacienda';
   exception when insufficient_privilege then null; end;
 end;
 $$;

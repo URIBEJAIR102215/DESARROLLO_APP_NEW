@@ -14,6 +14,7 @@ function fakeBackend(opts: { failNetworkOn?: string } = {}) {
   const backend: SyncBackend = {
     getUserId: async () => "user-1",
     miAcceso: async () => ACCESO,
+    miRegistro: async () => ({ superadmin: false, solicitud: null }),
     descargar: async () => [],
     upsert: async (table, row) => {
       if (opts.failNetworkOn === table) throw new NetworkError("Failed to fetch");

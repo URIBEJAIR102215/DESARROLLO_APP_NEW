@@ -1,6 +1,7 @@
 /** Nube falsa en memoria, compartida por varios "teléfonos". Imita lo que hace supabase/schema.sql. */
 import { guardarCuenta, type Acceso, type Cuenta } from "@/lib/auth/session";
 import { columnasDe, FILAS_POR_PAGINA } from "@/lib/sync/pull";
+import type { Registro } from "@/lib/sync/solicitud-hacienda";
 import { NetworkError, type SyncBackend } from "@/lib/sync/sync-engine";
 import { paraSubir } from "@/lib/sync/supabase-backend";
 
@@ -18,6 +19,7 @@ export class Nube {
   tablas = new Map<string, Map<string, Fila>>();
   fotos = new Set<string>();
   accesos = new Map<string, Acceso | null>([[DUENO.user_id, DUENO], [EMPLEADO.user_id, EMPLEADO]]);
+  registros = new Map<string, Registro>();
   llamadas: string[] = [];
   /** Se ejecuta en medio de cada subida (para simular que alguien edita a la vez) */
   alSubir: (tabla: string) => Promise<void> | void = () => {};
@@ -47,6 +49,7 @@ export class Nube {
     return {
       getUserId: async () => cuenta.user_id,
       miAcceso: async () => (pedir("acceso"), this.accesos.get(cuenta.user_id) ?? null),
+      miRegistro: async () => (pedir("registro"), this.registros.get(cuenta.user_id) ?? { superadmin: false, solicitud: null }),
       descargar: async (t, desde) => {
         pedir(`bajar:${t}`, t);
         const c = columnasDe(t);
