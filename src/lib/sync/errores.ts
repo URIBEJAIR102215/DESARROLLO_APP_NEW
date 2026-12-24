@@ -10,7 +10,8 @@ export interface ErrorNube {
   name?: string;
 }
 
-export const esSinSenal = (e: ErrorNube) => e.name === "AuthRetryableFetchError" || /fetch|network|timeout/i.test(e.message);
+// "Load failed" y "appears to be offline" es como lo dice Safari
+export const esSinSenal = (e: ErrorNube) => e.name === "AuthRetryableFetchError" || /fetch|network|timeout|load failed|appears to be offline/i.test(e.message);
 
 /** Errores que lanzan nuestras funciones de schema.sql: ya vienen en español y para el usuario. */
 const esNuestro = (e: ErrorNube) => e.code === "P0001" || (e.code === "42501" && !/row-level security|permission denied/i.test(e.message));

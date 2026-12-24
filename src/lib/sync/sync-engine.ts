@@ -53,19 +53,29 @@ function photoPath(haciendaId: string, photo: LocalPhoto, suffix = "") {
   return `${haciendaId}/${photo.table}/${photo.record_id}/${photo.id}${suffix}.jpg`;
 }
 
+/**
+ * Copia en memoria de un archivo guardado en el teléfono. En iPhone, el archivo
+ * leído de la base deja de servir cuando su fila se vuelve a guardar.
+ */
+const copiar = async (b: Blob) => new Blob([await b.arrayBuffer()], { type: b.type });
+
 async function processPhoto(db: GanaderiaDB, backend: SyncBackend, haciendaId: string, item: SyncQueueItem) {
   const photo = item.photo_id ? await db.photos.get(item.photo_id) : undefined;
   if (!photo) return; // la foto se borró: nada que subir
 
+  // Las dos copias se sacan antes de anotar nada en la fila de la foto
+  const grande = photo.remote_path ? null : await copiar(photo.blob);
+  const mini = photo.thumbnail && !photo.thumbnail_remote_path ? await copiar(photo.thumbnail) : null;
+
   const path = photo.remote_path ?? photoPath(haciendaId, photo);
-  if (!photo.remote_path) {
-    await backend.uploadPhoto(path, photo.blob);
+  if (grande) {
+    await backend.uploadPhoto(path, grande);
     await db.photos.update(photo.id, { remote_path: path });
   }
   let thumbPath: string | null = photo.thumbnail_remote_path ?? null;
-  if (photo.thumbnail && !thumbPath) {
+  if (mini) {
     thumbPath = photoPath(haciendaId, photo, "_thumb");
-    await backend.uploadPhoto(thumbPath, photo.thumbnail);
+    await backend.uploadPhoto(thumbPath, mini);
     await db.photos.update(photo.id, { thumbnail_remote_path: thumbPath });
   }
 

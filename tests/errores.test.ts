@@ -9,6 +9,7 @@ describe("mensajes de error para el usuario", () => {
     expect(mensajeBase({ message: "Este correo no puede ser dueño ni empleado", code: "P0001" })).toBe("Este correo no puede ser dueño ni colaborador");
     expect(mensajeBase({ message: "duplicate key value violates unique constraint", code: "23505" })).toMatch(/Ya existe/);
     expect(mensajeBase({ message: "TypeError: Failed to fetch" })).toMatch(/señal/);
+    expect(mensajeBase({ message: "TypeError: Load failed" })).toMatch(/señal/); // Safari
     const raro = mensajeBase({ message: 'relation "x" does not exist', code: "42P01" });
     expect(raro).not.toMatch(/relation/);
     expect(raro).toMatch(/42P01/);
