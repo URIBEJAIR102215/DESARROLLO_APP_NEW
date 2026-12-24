@@ -39,7 +39,11 @@ export function backend() {
 export function useAccion() {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Un doble toque muy rápido llega antes de que el botón se apague */
+  const enCurso = useRef(false);
   async function run(fn: () => Promise<void>) {
+    if (enCurso.current) return;
+    enCurso.current = true;
     setBusy(true);
     setMsg(null);
     try {
@@ -47,6 +51,7 @@ export function useAccion() {
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Algo falló");
     } finally {
+      enCurso.current = false;
       setBusy(false);
     }
   }
