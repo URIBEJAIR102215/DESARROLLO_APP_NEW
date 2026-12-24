@@ -26,12 +26,12 @@ export interface InvitacionNueva {
   vence_at: string;
 }
 
-function nube(cliente: SupabaseClient | null = getSupabase()): SupabaseClient {
+export function nube(cliente: SupabaseClient | null = getSupabase()): SupabaseClient {
   if (!cliente) throw new Error("La nube no está conectada todavía.");
   return cliente;
 }
 
-function revisar(error: ErrorNube | null) {
+export function revisar(error: ErrorNube | null) {
   if (!error) return;
   throw new Error(mensajeBase(error));
 }

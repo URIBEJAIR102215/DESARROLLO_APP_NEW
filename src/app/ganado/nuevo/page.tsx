@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowLeft, Save } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { AnimalPicker } from "@/components/animal-picker";
 import { AppShell } from "@/components/app-shell";
 import { NacimientoField, type Nacimiento } from "@/components/ficha/nacimiento-field";
@@ -65,7 +65,19 @@ function NuevoAnimal() {
     }
   }
 
+  // El estado "Guardando…" tarda un instante en pintarse: el ref frena un segundo toque antes
+  const enCurso = useRef(false);
   async function save() {
+    if (enCurso.current) return;
+    enCurso.current = true;
+    try {
+      await guardar();
+    } finally {
+      enCurso.current = false;
+    }
+  }
+
+  async function guardar() {
     setError(null);
     if (!photo) return setError("Falta la foto: es la forma de reconocer al animal.");
     if (!name.trim()) return setError("Falta el nombre.");

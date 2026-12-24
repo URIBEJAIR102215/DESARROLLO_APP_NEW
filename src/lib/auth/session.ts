@@ -16,6 +16,14 @@ export interface Acceso {
   rol: Rol;
   nombre: string | null;
   activo: boolean;
+  /** La suspendió el superadmin: no entra nadie de la hacienda (activo también es false) */
+  suspendida?: boolean;
+}
+
+/** Cuenta que administra la app. No tiene hacienda ni datos guardados en el teléfono. */
+export interface Superadmin {
+  user_id: string;
+  email: string | null;
 }
 
 export interface Cuenta extends Acceso {
@@ -26,6 +34,7 @@ export interface Cuenta extends Acceso {
 }
 
 const CUENTA = "mi-ganado:cuenta";
+const SUPERADMIN = "mi-ganado:superadmin";
 const POR_BORRAR = "mi-ganado:por-borrar";
 const ROL_DEV = "mi-ganado:rol-dev";
 
@@ -71,6 +80,25 @@ export function getCuenta(): Cuenta | null {
   return ultima.cuenta;
 }
 
+let ultimoAdmin: { texto: string | null; admin: Superadmin | null } = { texto: null, admin: null };
+
+/** Superadmin de este teléfono. Solo decide qué pantalla sale: cada acción la comprueba la nube. */
+export function getSuperadmin(): Superadmin | null {
+  const texto = leer(SUPERADMIN);
+  if (texto !== ultimoAdmin.texto) {
+    let admin: Superadmin | null = null;
+    try {
+      admin = texto ? (JSON.parse(texto) as Superadmin) : null;
+    } catch {
+      // dato dañado: vuelve a entrar con su correo
+    }
+    ultimoAdmin = { texto, admin };
+  }
+  return ultimoAdmin.admin;
+}
+
+export const guardarSuperadmin = (a: Superadmin | null) => escribir(SUPERADMIN, a && JSON.stringify(a));
+
 export const guardarCuenta = (c: Cuenta | null) => escribir(CUENTA, c && JSON.stringify(c));
 
 /**
@@ -95,15 +123,16 @@ export function getRol(): Rol {
 }
 
 /** Qué se abre al entrar a la app: con la nube conectada, siempre hay que tener cuenta. Es una guía para la persona: los permisos los pone la nube. */
-export function getAcceso(): "abierto" | "entrar" | "desactivado" {
+export function getAcceso(): "abierto" | "entrar" | "desactivado" | "suspendida" | "superadmin" {
   if (!isSupabaseConfigured()) return "abierto";
   const cuenta = getCuenta();
-  if (cuenta) return cuenta.activo ? "abierto" : "desactivado";
-  return "entrar";
+  if (cuenta) return cuenta.activo ? "abierto" : cuenta.suspendida ? "suspendida" : "desactivado";
+  return getSuperadmin() ? "superadmin" : "entrar";
 }
 
 export const useAcceso = () => useSyncExternalStore(suscribir, getAcceso, () => "abierto" as const);
 export const useCuenta = () => useSyncExternalStore(suscribir, getCuenta, () => null);
+export const useSuperadmin = () => useSyncExternalStore(suscribir, getSuperadmin, () => null);
 export const useRol = () => useSyncExternalStore(suscribir, getRol, () => "dueno" as Rol);
 
 /** Bases de cuentas cerradas que falta borrar (por si la app se cierra a la mitad). */

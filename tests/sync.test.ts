@@ -14,12 +14,15 @@ function fakeBackend(opts: { failNetworkOn?: string } = {}) {
   const backend: SyncBackend = {
     getUserId: async () => "user-1",
     miAcceso: async () => ACCESO,
+    miRegistro: async () => ({ superadmin: false, solicitud: null }),
     descargar: async () => [],
     upsert: async (table, row) => {
       if (opts.failNetworkOn === table) throw new NetworkError("Failed to fetch");
       calls.push(`upsert:${table}`);
       rows.set(`${table}/${row.id}`, row);
     },
+    leer: async () => null, // esta nube no guarda filas para leer: se suben enteras
+    actualizarSi: async () => null,
     remove: async (table, id) => {
       calls.push(`delete:${table}`);
       rows.delete(`${table}/${id}`);

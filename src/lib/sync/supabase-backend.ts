@@ -3,6 +3,7 @@ import type { Acceso } from "@/lib/auth/session";
 import { esSinSenal, mensajeBase, type ErrorNube } from "./errores";
 import { columnasDe, FILAS_POR_PAGINA } from "./pull";
 import { getSupabase, PHOTO_BUCKET } from "./supabase-client";
+import { aRegistro, type FilaRegistro } from "./solicitud-hacienda";
 import { NetworkError, type SyncBackend } from "./sync-engine";
 
 /** Distingue "no hay red" de un error real (validación, permisos...). */
@@ -42,6 +43,11 @@ export function createSupabaseBackend(supabase: SupabaseClient | null = getSupab
       wrap(error);
       return (data as Acceso[] | null)?.[0] ?? null;
     },
+    async miRegistro() {
+      const { data, error } = await supabase.rpc("mi_registro");
+      wrap(error);
+      return aRegistro((data as FilaRegistro[] | null)?.[0]);
+    },
     async descargar(table, desde) {
       const { hora, id } = columnasDe(table);
       let q = supabase.from(table).select("*").order(hora).order(id).limit(FILAS_POR_PAGINA);
@@ -56,6 +62,22 @@ export function createSupabaseBackend(supabase: SupabaseClient | null = getSupab
       const ignoreDuplicates = table === "solicitudes_baja";
       const { error } = await supabase.from(table).upsert(paraSubir(table, row), { onConflict: "id", ignoreDuplicates });
       wrap(error);
+    },
+    async leer(table, id) {
+      const { data, error } = await supabase.from(table).select("*").eq("id", id).limit(1);
+      wrap(error);
+      return ((data ?? [])[0] as Record<string, unknown> | undefined) ?? null;
+    },
+    async actualizarSi(table, id, cambios, serverAt) {
+      // Solo entra si nadie cambió la fila desde que se leyó
+      const { data, error } = await supabase
+        .from(table)
+        .update(paraSubir(table, cambios))
+        .eq("id", id)
+        .eq("server_updated_at", serverAt)
+        .select("*");
+      wrap(error);
+      return ((data ?? [])[0] as Record<string, unknown> | undefined) ?? null;
     },
     async remove(table, id) {
       const { error } = await supabase.from(table).delete().eq("id", id);

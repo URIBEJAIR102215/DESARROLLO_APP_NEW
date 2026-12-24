@@ -15,8 +15,11 @@
 --     'dueno' y 'empleado', y RLS exige siempre un perfil activo.
 --   * Lo financiero vive en tablas aparte, solo para el dueño: RLS protege
 --     filas, no columnas.
---   * Desde la app no hay forma de volverse 'dueno': la cuenta principal se
---     crea aquí, en el SQL Editor (ver private.crear_hacienda).
+--   * Nadie se vuelve 'dueno' solo: pide su hacienda en la app y el superadmin
+--     la acepta (o se crea aquí con private.crear_hacienda).
+--   * El superadmin acepta dueños y suspende haciendas, pero no lee ganado,
+--     fotos, leche ni dinero. Ese permiso se da solo desde el SQL Editor (ver
+--     private.hacer_superadmin).
 --
 -- Necesita PostgreSQL 15 o más nuevo. Corre completo o no corre nada
 -- (begin ... commit). Pruebas: supabase/pruebas_roles.sql
@@ -83,6 +86,9 @@ create table if not exists public.haciendas (
   creada_por  uuid references auth.users(id) on delete set null,
   created_at  timestamptz not null default now()
 );
+-- Con fecha = suspendida por el superadmin: nadie de la hacienda entra, no se borra nada
+alter table public.haciendas add column if not exists suspendida_at timestamptz;
+alter table public.haciendas add column if not exists suspendida_por uuid references auth.users(id) on delete set null;
 
 -- Una persona = un perfil = una hacienda
 create table if not exists public.perfiles (
@@ -115,17 +121,50 @@ create table if not exists public.invitaciones_hacienda (
 );
 create index if not exists invitaciones_hacienda_idx on public.invitaciones_hacienda (hacienda_id, created_at desc);
 
--- Hacienda y rol de quien consulta. Dan null si no tiene perfil o si está
--- desactivado, y con null ninguna política deja pasar.
+-- Quién administra la app. Está en "private", así que la API no la publica, y
+-- ninguna función la escribe desde la app: solo private.hacer_superadmin.
+create table if not exists private.superadmins (
+  user_id     uuid primary key references auth.users(id) on delete cascade,
+  created_at  timestamptz not null default now()
+);
+alter table private.superadmins enable row level security;
+revoke all on private.superadmins from public, anon, authenticated;
+
+-- Pedidos para ser dueño. La app no toca esta tabla: todo pasa por funciones.
+create table if not exists public.solicitudes_hacienda (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null references auth.users(id) on delete cascade,
+  nombre        text not null check (length(trim(nombre)) between 2 and 80),
+  hacienda      text not null check (length(trim(hacienda)) between 2 and 60),
+  telefono      text not null check (telefono ~ '^\+?[0-9]{7,15}$'),
+  estado        text not null default 'pendiente' check (estado in ('pendiente', 'aprobada', 'rechazada')),
+  motivo        text check (motivo is null or length(motivo) <= 300),   -- por qué se rechazó
+  created_at    timestamptz not null default now(),
+  resuelta_at   timestamptz,
+  resuelta_por  uuid references auth.users(id) on delete set null
+);
+create unique index if not exists solicitudes_hacienda_una_pendiente on public.solicitudes_hacienda (user_id) where estado = 'pendiente';
+create index if not exists solicitudes_hacienda_user_idx on public.solicitudes_hacienda (user_id, created_at desc);
+create index if not exists solicitudes_hacienda_estado_idx on public.solicitudes_hacienda (estado, created_at);
+
+-- Hacienda y rol de quien consulta. Dan null si no tiene perfil, si está
+-- desactivado o si su hacienda está suspendida, y con null ninguna política
+-- deja pasar. Qué pasa al suspender se decide aquí, en un solo lugar.
 -- Son "security definer" para leer perfiles sin pasar por su propia RLS: por
 -- eso las políticas que las usan no caen en recursión infinita.
 create or replace function private.mi_hacienda()
 returns uuid language sql stable security definer set search_path = ''
-as $$ select p.hacienda_id from public.perfiles p where p.user_id = auth.uid() and p.activo $$;
+as $$
+  select p.hacienda_id from public.perfiles p join public.haciendas h on h.id = p.hacienda_id
+  where p.user_id = auth.uid() and p.activo and h.suspendida_at is null
+$$;
 
 create or replace function private.mi_rol()
 returns text language sql stable security definer set search_path = ''
-as $$ select p.rol from public.perfiles p where p.user_id = auth.uid() and p.activo $$;
+as $$
+  select p.rol from public.perfiles p join public.haciendas h on h.id = p.hacienda_id
+  where p.user_id = auth.uid() and p.activo and h.suspendida_at is null
+$$;
 
 -- =====================================================================
 -- 1. ANIMALES
@@ -774,6 +813,23 @@ drop trigger if exists precios_productos_salud_costo on public.precios_productos
 create trigger precios_productos_salud_costo after insert or update on public.precios_productos_salud
   for each row execute function private.costo_al_poner_precio();
 
+-- Un correo = un rol. Quien ya entra a una hacienda deja de tener su pedido pendiente.
+create or replace function private.preparar_perfil()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if exists (select 1 from private.superadmins s where s.user_id = new.user_id) then
+    raise exception 'Este correo es del superadmin: no puede ser dueño ni empleado';
+  end if;
+  delete from public.solicitudes_hacienda where user_id = new.user_id and estado = 'pendiente';
+  return new;
+end;
+$$;
+
+drop trigger if exists perfiles_preparar on public.perfiles;
+create trigger perfiles_preparar before insert on public.perfiles
+  for each row execute function private.preparar_perfil();
+
 -- =====================================================================
 -- 10. FUNCIONES
 --     Las de "public" las llama la app (supabase.rpc). Ninguna recibe el rol
@@ -802,13 +858,16 @@ begin
 end;
 $$;
 
--- Acceso de quien llama. Es lo único que responde a un empleado desactivado,
--- y solo con sus propios datos, para que la app le explique qué pasó.
-create or replace function public.mi_acceso()
-returns table (hacienda_id uuid, hacienda text, rol text, nombre text, activo boolean)
+-- Acceso de quien llama. Es lo único que responde a un empleado desactivado o
+-- a una hacienda suspendida, y solo con sus propios datos, para que la app le
+-- explique qué pasó.
+drop function if exists public.mi_acceso();   -- cambió lo que devuelve
+create function public.mi_acceso()
+returns table (hacienda_id uuid, hacienda text, rol text, nombre text, activo boolean, suspendida boolean)
 language sql stable security definer set search_path = ''
 as $$
-  select p.hacienda_id, case when p.activo then h.nombre end, p.rol, p.nombre, p.activo
+  select p.hacienda_id, case when p.activo then h.nombre end, p.rol, p.nombre,
+         p.activo and h.suspendida_at is null, p.activo and h.suspendida_at is not null
   from public.perfiles p join public.haciendas h on h.id = p.hacienda_id
   where p.user_id = auth.uid()
 $$;
@@ -857,6 +916,9 @@ begin
     returning * into v_inv;
   if v_inv.id is null then
     raise exception 'El código no es válido, ya se usó o venció';
+  end if;
+  if exists (select 1 from public.haciendas h where h.id = v_inv.hacienda_id and h.suspendida_at is not null) then
+    raise exception 'Esa hacienda está suspendida. Habla con el dueño.';   -- el código no se gasta
   end if;
   insert into public.perfiles (user_id, hacienda_id, rol, nombre)
   values (auth.uid(), v_inv.hacienda_id, 'empleado', v_inv.nombre);
@@ -963,6 +1025,222 @@ begin
 end;
 $$;
 
+-- ---- 10b. Pedir una hacienda ------------------------------------------
+
+-- Para quien entró con su correo y no está en ninguna hacienda: si es el
+-- superadmin y cómo va su último pedido. Siempre devuelve una fila.
+create or replace function public.mi_registro()
+returns table (superadmin boolean, estado text, nombre text, hacienda text, telefono text, motivo text, enviada_at timestamptz)
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from private.superadmins a where a.user_id = auth.uid()),
+         s.estado, s.nombre, s.hacienda, s.telefono, s.motivo, s.created_at
+  from (select 1) uno
+  left join lateral (
+    select * from public.solicitudes_hacienda x where x.user_id = auth.uid() order by x.created_at desc limit 1
+  ) s on true
+$$;
+
+create or replace function public.solicitar_hacienda(p_nombre text, p_hacienda text, p_telefono text)
+returns uuid language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_nombre text := regexp_replace(trim(coalesce(p_nombre, '')), '\s+', ' ', 'g');
+  v_hacienda text := regexp_replace(trim(coalesce(p_hacienda, '')), '\s+', ' ', 'g');
+  v_telefono text := regexp_replace(coalesce(p_telefono, ''), '[\s().-]', '', 'g');
+  v_id uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Primero entra con tu correo' using errcode = '42501';
+  end if;
+  if exists (select 1 from private.superadmins s where s.user_id = auth.uid()) then
+    raise exception 'Este correo es del superadmin: no puede ser dueño ni empleado';
+  end if;
+  if exists (select 1 from public.perfiles p where p.user_id = auth.uid()) then
+    raise exception 'Esta cuenta ya pertenece a una hacienda';
+  end if;
+  if length(v_nombre) not between 2 and 80 then raise exception 'Escribe tu nombre'; end if;
+  if length(v_hacienda) not between 2 and 60 then raise exception 'Escribe el nombre de tu hacienda (máximo 60 letras)'; end if;
+  if v_telefono !~ '^\+?[0-9]{7,15}$' then raise exception 'El teléfono no es válido'; end if;
+  if (select count(*) from public.solicitudes_hacienda s
+      where s.user_id = auth.uid() and s.estado <> 'pendiente' and s.created_at > now() - interval '30 days') >= 3 then
+    raise exception 'Ya enviaste 3 solicitudes este mes. Inténtalo más adelante.';
+  end if;
+  insert into public.solicitudes_hacienda (user_id, nombre, hacienda, telefono)
+  values (auth.uid(), v_nombre, v_hacienda, v_telefono)
+  on conflict (user_id) where estado = 'pendiente' do nothing
+  returning id into v_id;
+  if v_id is null then raise exception 'Ya tienes una solicitud en revisión'; end if;
+  return v_id;
+end;
+$$;
+
+-- ---- 10c. Superadmin --------------------------------------------------
+
+-- SOLO SQL EDITOR. El correo debe haber entrado una vez en la app y no ser
+-- dueño ni empleado:
+--   select private.hacer_superadmin('correo@ejemplo.com');
+-- Para quitarlo:
+--   delete from private.superadmins where user_id = (select id from auth.users where email = 'correo@ejemplo.com');
+create or replace function private.hacer_superadmin(p_correo text)
+returns uuid language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user uuid;
+begin
+  select u.id into v_user from auth.users u where lower(u.email) = lower(trim(p_correo));
+  if v_user is null then
+    raise exception 'Ese correo todavía no ha entrado en la app';
+  end if;
+  if exists (select 1 from public.perfiles p where p.user_id = v_user) then
+    raise exception 'Ese correo ya es dueño o empleado de una hacienda: usa otro';
+  end if;
+  delete from public.solicitudes_hacienda where user_id = v_user and estado = 'pendiente';
+  insert into private.superadmins (user_id) values (v_user) on conflict do nothing;
+  return v_user;
+end;
+$$;
+
+-- Todas las funciones admin_* empiezan por aquí
+create or replace function private.exigir_superadmin()
+returns void language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not exists (select 1 from private.superadmins s where s.user_id = auth.uid()) then
+    raise exception 'Solo el superadmin puede hacer esto' using errcode = '42501';
+  end if;
+end;
+$$;
+
+-- Las pendientes (la más antigua primero) y las 20 últimas respondidas
+create or replace function public.admin_solicitudes()
+returns table (id uuid, correo text, nombre text, hacienda text, telefono text, estado text, motivo text,
+               enviada_at timestamptz, resuelta_at timestamptz)
+language plpgsql stable security definer set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+  perform private.exigir_superadmin();
+  return query
+    select s.id, u.email::text, s.nombre, s.hacienda, s.telefono, s.estado, s.motivo, s.created_at, s.resuelta_at
+    from public.solicitudes_hacienda s join auth.users u on u.id = s.user_id
+    where s.estado = 'pendiente'
+       or s.id in (select x.id from public.solicitudes_hacienda x where x.estado <> 'pendiente' order by x.resuelta_at desc limit 20)
+    order by s.estado <> 'pendiente', case when s.estado = 'pendiente' then s.created_at end, s.resuelta_at desc;
+end;
+$$;
+
+-- Al aceptar se crea la hacienda con el nombre que puso la persona
+create or replace function public.admin_resolver_solicitud(p_solicitud uuid, p_aprobar boolean, p_motivo text default null)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  s public.solicitudes_hacienda;
+begin
+  perform private.exigir_superadmin();
+  if p_aprobar is null then raise exception 'Falta indicar si se acepta o se rechaza'; end if;
+  if not p_aprobar and coalesce(trim(p_motivo), '') = '' then raise exception 'Escribe el motivo del rechazo'; end if;
+  if length(trim(p_motivo)) > 300 then raise exception 'El motivo es muy largo: máximo 300 letras'; end if;
+  select * into s from public.solicitudes_hacienda where id = p_solicitud for update;
+  if s.id is null then raise exception 'La solicitud ya no existe'; end if;
+  if s.estado <> 'pendiente' then raise exception 'La solicitud ya fue respondida'; end if;
+
+  update public.solicitudes_hacienda
+    set estado = case when p_aprobar then 'aprobada' else 'rechazada' end,
+        motivo = case when p_aprobar then null else trim(p_motivo) end,
+        resuelta_at = now(), resuelta_por = auth.uid()
+    where id = s.id;
+  if p_aprobar then
+    insert into public.haciendas (id, nombre, creada_por) values (s.user_id, s.hacienda, s.user_id);
+    insert into public.perfiles (user_id, hacienda_id, rol, nombre) values (s.user_id, s.user_id, 'dueno', s.nombre);
+  end if;
+end;
+$$;
+
+-- Solo de quién es y cuánta gente tiene: nada de ganado, fotos, leche ni dinero
+create or replace function public.admin_haciendas()
+returns table (id uuid, nombre text, dueno text, correo text, telefono text, empleados integer,
+               creada_at timestamptz, suspendida_at timestamptz)
+language plpgsql stable security definer set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+  perform private.exigir_superadmin();
+  return query
+    select h.id, h.nombre, d.nombre, d.correo, t.telefono,
+           (select count(*)::integer from public.perfiles e where e.hacienda_id = h.id and e.rol = 'empleado' and e.activo),
+           h.created_at, h.suspendida_at
+    from public.haciendas h
+    left join lateral (
+      select p.user_id, p.nombre, u.email::text as correo
+      from public.perfiles p join auth.users u on u.id = p.user_id
+      where p.hacienda_id = h.id and p.rol = 'dueno' order by p.created_at limit 1
+    ) d on true
+    left join lateral (
+      select s.telefono from public.solicitudes_hacienda s
+      where s.user_id = d.user_id and s.estado = 'aprobada' order by s.created_at desc limit 1
+    ) t on true
+    order by lower(h.nombre), h.id;
+end;
+$$;
+
+create or replace function public.admin_suspender_hacienda(p_hacienda uuid, p_suspender boolean)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform private.exigir_superadmin();
+  if p_suspender is null then raise exception 'Falta indicar si se suspende o se reactiva'; end if;
+  update public.haciendas
+    set suspendida_at = case when p_suspender then coalesce(suspendida_at, now()) end,
+        suspendida_por = case when p_suspender then auth.uid() end
+    where id = p_hacienda;
+  if not found then raise exception 'La hacienda no existe'; end if;
+end;
+$$;
+
+-- Correos que ocupan espacio sin usar la app: los que pidieron código y no lo
+-- confirmaron en 1 día, y los que entraron pero llevan 7 días sin hacienda ni
+-- pedido pendiente. Nunca un dueño, un empleado (ni desactivado) o un superadmin.
+create or replace function private.correos_sin_uso()
+returns table (id uuid, correo text, confirmado boolean, creado_at timestamptz)
+language sql stable security definer set search_path = ''
+as $$
+  select u.id, u.email::text, u.email_confirmed_at is not null, u.created_at
+  from auth.users u
+  where case when u.email_confirmed_at is null then u.created_at < now() - interval '1 day'
+             else greatest(u.created_at, u.last_sign_in_at) < now() - interval '7 days' end
+    and not exists (select 1 from public.perfiles p where p.user_id = u.id)
+    and not exists (select 1 from public.haciendas h where h.id = u.id)
+    and not exists (select 1 from private.superadmins a where a.user_id = u.id)
+    and not exists (select 1 from public.solicitudes_hacienda s
+                    where s.user_id = u.id and (s.estado = 'pendiente' or s.resuelta_at > now() - interval '7 days'))
+$$;
+
+create or replace function public.admin_correos_sin_uso()
+returns table (id uuid, correo text, confirmado boolean, creado_at timestamptz)
+language plpgsql stable security definer set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+  perform private.exigir_superadmin();
+  return query select c.id, c.correo, c.confirmado, c.creado_at from private.correos_sin_uso() c order by c.creado_at limit 500;
+end;
+$$;
+
+-- Borra solo los que se vieron en la lista y que siguen sin uso en este momento
+create or replace function public.admin_borrar_correos(p_ids uuid[])
+returns integer language plpgsql security definer set search_path = ''
+as $$
+declare
+  n integer;
+begin
+  perform private.exigir_superadmin();
+  delete from auth.users u where u.id = any (p_ids) and u.id in (select c.id from private.correos_sin_uso() c);
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
 -- =====================================================================
 -- 11. VISTA DE APOYO: gasto total por animal (solo dueño)
 -- =====================================================================
@@ -993,7 +1271,7 @@ declare
   dueno    constant text := 'hacienda_id = (select private.mi_hacienda()) and (select private.mi_rol()) = ''dueno''';
 begin
   -- Se parte de cero: nadie tiene nada y luego se concede lo justo
-  foreach t in array array['haciendas', 'perfiles', 'invitaciones_hacienda', 'animals', 'weight_records', 'health_records',
+  foreach t in array array['haciendas', 'perfiles', 'invitaciones_hacienda', 'solicitudes_hacienda', 'animals', 'weight_records', 'health_records',
                            'expenses', 'reproductive_events', 'milk_records', 'registros_leche', 'precios_leche', 'finanzas_leche',
                            'productos_salud', 'precios_productos_salud', 'costos_salud', 'solicitudes_baja', 'registros_borrados']
   loop
@@ -1078,9 +1356,16 @@ revoke all on all functions in schema private from public, anon, authenticated;
 grant execute on function private.mi_hacienda(), private.mi_rol() to authenticated;
 revoke all on function public.set_updated_at() from public, anon, authenticated;
 revoke all on function public.mi_acceso(), public.crear_invitacion(text), public.aceptar_invitacion(text),
-  public.resolver_solicitud_baja(uuid, boolean, text, boolean), public.cerrar_mes_leche(date) from public, anon;
+  public.resolver_solicitud_baja(uuid, boolean, text, boolean), public.cerrar_mes_leche(date),
+  public.mi_registro(), public.solicitar_hacienda(text, text, text), public.admin_solicitudes(),
+  public.admin_resolver_solicitud(uuid, boolean, text), public.admin_haciendas(), public.admin_suspender_hacienda(uuid, boolean),
+  public.admin_correos_sin_uso(), public.admin_borrar_correos(uuid[]) from public, anon;
 grant execute on function public.mi_acceso(), public.crear_invitacion(text), public.aceptar_invitacion(text),
-  public.resolver_solicitud_baja(uuid, boolean, text, boolean), public.cerrar_mes_leche(date) to authenticated;
+  public.resolver_solicitud_baja(uuid, boolean, text, boolean), public.cerrar_mes_leche(date),
+  public.mi_registro(), public.solicitar_hacienda(text, text, text) to authenticated;
+-- Las puede llamar cualquiera con sesión, pero cada una comprueba por dentro que sea el superadmin
+grant execute on function public.admin_solicitudes(), public.admin_resolver_solicitud(uuid, boolean, text), public.admin_haciendas(),
+  public.admin_suspender_hacienda(uuid, boolean), public.admin_correos_sin_uso(), public.admin_borrar_correos(uuid[]) to authenticated;
 
 -- =====================================================================
 -- 13. STORAGE: bucket privado para fotos

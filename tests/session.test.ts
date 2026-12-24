@@ -89,9 +89,36 @@ describe("primer inicio de sesión", () => {
 
   it("sin hacienda o desactivado no entra", async () => {
     nube.accesos.set(EMPLEADO.user_id, null);
-    expect(await consultarEntrada(nube.telefono(EMPLEADO), null)).toEqual({ estado: "sin_hacienda" });
+    expect(await consultarEntrada(nube.telefono(EMPLEADO), null)).toEqual({ estado: "sin_hacienda", solicitud: null });
     nube.accesos.set(EMPLEADO.user_id, { ...EMPLEADO, activo: false });
     expect(await consultarEntrada(nube.telefono(EMPLEADO), null)).toEqual({ estado: "desactivado" });
+  });
+
+  it("reconoce al superadmin y no le guarda ninguna cuenta ni datos", async () => {
+    nube.accesos.set(DUENO.user_id, null);
+    nube.registros.set(DUENO.user_id, { superadmin: true, solicitud: null });
+    expect(await consultarEntrada(nube.telefono(DUENO), "admin@x.test")).toEqual({
+      estado: "superadmin",
+      admin: { user_id: DUENO.user_id, email: "admin@x.test" },
+    });
+    expect(getCuenta()).toBeNull();
+  });
+
+  it("hacienda suspendida: no entra; si ya estaba dentro se bloquea sin perder nada y vuelve al reactivarla", async () => {
+    const b = nube.telefono(DUENO);
+    await activarCuenta(DUENO, { vincular: false, backend: b });
+    await saveMilk({ record_date: "2026-12-11", liters: 8, price_per_liter: 0.5 });
+    nube.accesos.set(DUENO.user_id, { ...DUENO, activo: false, suspendida: true });
+    expect(await runSync(b)).toEqual({ state: "sin_acceso" });
+    expect(getCuenta()).toMatchObject({ activo: false, suspendida: true });
+    expect(await revisarPendientes()).toMatchObject({ total: 2 });
+    expect(nube.tabla("registros_leche").size).toBe(0);
+    expect(await consultarEntrada(b, DUENO.email)).toEqual({ estado: "suspendida", hacienda: "La Esperanza" });
+
+    nube.accesos.set(DUENO.user_id, { ...DUENO, suspendida: false });
+    expect(await runSync(b)).toMatchObject({ state: "ok", failed: 0 });
+    expect(getCuenta()).toMatchObject({ activo: true, suspendida: false });
+    expect(nube.tabla("registros_leche").size).toBe(1);
   });
 });
 
@@ -141,6 +168,13 @@ describe("qué se abre al entrar", () => {
     expect(s.getAcceso()).toBe("abierto");
     s.guardarCuenta({ ...EMPLEADO, activo: false });
     expect(s.getAcceso()).toBe("desactivado");
+    s.guardarCuenta({ ...EMPLEADO, activo: false, suspendida: true });
+    expect(s.getAcceso()).toBe("suspendida");
+    s.guardarCuenta(null);
+    s.guardarSuperadmin({ user_id: "x", email: "admin@x.test" });
+    expect(s.getAcceso()).toBe("superadmin");
+    s.guardarSuperadmin(null);
+    expect(s.getAcceso()).toBe("entrar");
   });
 });
 

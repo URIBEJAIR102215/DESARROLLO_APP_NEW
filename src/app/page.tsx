@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AnimalCard } from "@/components/animal-card";
 import { AppShell } from "@/components/app-shell";
+import { AvisosRespaldo } from "@/components/avisos-respaldo";
 import { AlertsList } from "@/components/home/alerts-list";
 import { FarmCalendar, type CalendarEvent } from "@/components/home/calendar";
 import { PregnantCows } from "@/components/home/pregnant";
@@ -98,6 +99,7 @@ export default function Inicio() {
         </div>
       </section>
 
+      <AvisosRespaldo />
       {dueno && <SolicitudesBandeja />}
 
       <section aria-label="Buscar" className="flex flex-col gap-1.5">

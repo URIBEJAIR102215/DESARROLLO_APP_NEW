@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Plus, Scale } from "lucide-react";
 import Link from "next/link";
 import { WeightChart } from "@/components/peso/weight-chart";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Choice, Field, inputClass } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
@@ -32,7 +32,23 @@ export function WeightsSection({ animalId }: { animalId: string }) {
   const num = Number(value.replace(",", "."));
   const kg = unit === "kg" ? num : lbToKg(num);
 
+  // Un doble toque no debe guardar dos veces: el ref frena el segundo antes de que React pinte
+  const guardando = useRef(false);
+  const [saving, setSaving] = useState(false);
+
   async function save() {
+    if (guardando.current) return;
+    guardando.current = true;
+    setSaving(true);
+    try {
+      await guardar();
+    } finally {
+      guardando.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function guardar() {
     if (!isValidWeightKg(kg)) return setError("Escribe un peso válido.");
     // Mediodía local para que la fecha no cambie por la zona horaria
     const [y, m, d] = date.split("-").map(Number);
@@ -85,7 +101,9 @@ export function WeightsSection({ animalId }: { animalId: string }) {
           <input id="fpeso" type="date" max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
         </Field>
         {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
-        <Button onClick={save}>Guardar peso</Button>
+        <Button onClick={save} disabled={saving}>
+          {saving ? "Guardando…" : "Guardar peso"}
+        </Button>
       </Sheet>
     </Section>
   );

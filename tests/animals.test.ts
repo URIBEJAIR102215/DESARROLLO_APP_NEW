@@ -27,13 +27,13 @@ describe("registro de ganado", () => {
 
   it("compra: guarda la edad aproximada y el precio va a Gastos, no a la ficha", async () => {
     const a = await registerAnimal(
-      { mode: "compra", name: "Mora", category: "vaca", sex: "hembra", birth_date: "2023-12-20", nacimiento_aprox: true, compra: { precio: 850, fecha: "2026-12-01" }, photo },
+      { mode: "compra", name: "Mora", category: "vaca", sex: "hembra", birth_date: "2023-12-20", nacimiento_aprox: true, compra: { precio: 850.75, fecha: "2026-12-01" }, photo },
       db,
     );
     expect(a).toMatchObject({ origin: "compra", sex: "hembra", status: "activo", status_date: null, nacimiento_aprox: true });
-    expect(JSON.stringify(a)).not.toContain("850");
+    expect(JSON.stringify(a)).not.toContain("850.75"); // con decimales: "850" puede salir en el id o en la hora
     expect(edadAnimal(a)).toMatch(/^Aprox\. /);
-    expect(await db.expenses.toArray()).toMatchObject([{ animal_id: a.id, amount: 850, category: "otro", expense_date: "2026-12-01" }]);
+    expect(await db.expenses.toArray()).toMatchObject([{ animal_id: a.id, amount: 850.75, category: "otro", expense_date: "2026-12-01" }]);
   });
 
   it("un empleado registra activos, sin precio ni bajas", async () => {

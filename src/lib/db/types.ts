@@ -279,6 +279,15 @@ export interface SyncQueueItem {
   last_error?: string | null;
   /** Sube con cada cambio: si cambió durante la subida, la fila se vuelve a subir */
   rev?: number;
+  /**
+   * Campos que cambió este teléfono y cómo estaban antes. Al subir se mandan solo
+   * esos, para no pisar lo que otra persona cambió en otros campos.
+   * Sin `campos` (pendientes viejos) se sube la fila entera.
+   */
+  campos?: string[];
+  antes?: Record<string, unknown>;
+  /** La fila todavía no existe en la nube: se sube entera. */
+  nueva?: boolean;
   created_at: ISODateTime;
   updated_at: ISODateTime;
 }

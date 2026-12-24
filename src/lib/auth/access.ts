@@ -10,14 +10,17 @@ import { enqueue, getPendingSummary } from "@/lib/db/repository";
 import { SYNCED_TABLES, type LocalPhoto, type SyncedTableName } from "@/lib/db/types";
 import { signOut } from "@/lib/sync/auth";
 import { descargarTodo, masNueva, mismaClave } from "@/lib/sync/pull";
+import type { Solicitud } from "@/lib/sync/solicitud-hacienda";
 import { detenerSync, type SyncBackend } from "@/lib/sync/sync-engine";
-import { BASE_LOCAL, basesPorBorrar, getCuenta, guardarCuenta, nombreBase, setBasesPorBorrar, type Cuenta } from "./session";
+import { BASE_LOCAL, basesPorBorrar, getCuenta, guardarCuenta, nombreBase, setBasesPorBorrar, type Cuenta, type Superadmin } from "./session";
 
 export type Entrada =
   | { estado: "sin_sesion" }
-  /** Tiene correo, pero ninguna hacienda: necesita un código o que se cree la suya */
-  | { estado: "sin_hacienda" }
+  /** Tiene correo, pero ninguna hacienda: necesita un código o que acepten su solicitud de dueño */
+  | { estado: "sin_hacienda"; solicitud: Solicitud | null }
   | { estado: "desactivado" }
+  | { estado: "suspendida"; hacienda: string | null }
+  | { estado: "superadmin"; admin: Superadmin }
   /** Puede entrar. `locales` = registros sin cuenta que hay en este teléfono */
   | { estado: "listo"; cuenta: Cuenta; locales: number };
 
@@ -42,8 +45,11 @@ export async function consultarEntrada(backend: SyncBackend, email: string | nul
   const actual = getCuenta();
   if (actual && actual.user_id !== user_id) throw new Error(`Primero cierra la sesión de ${actual.email ?? "la otra cuenta"}.`);
   const acceso = await backend.miAcceso();
-  if (!acceso) return { estado: "sin_hacienda" };
-  if (!acceso.activo) return { estado: "desactivado" };
+  if (!acceso) {
+    const { superadmin, solicitud } = await backend.miRegistro();
+    return superadmin ? { estado: "superadmin", admin: { user_id, email } } : { estado: "sin_hacienda", solicitud };
+  }
+  if (!acceso.activo) return acceso.suspendida ? { estado: "suspendida", hacienda: acceso.hacienda } : { estado: "desactivado" };
   return {
     estado: "listo",
     cuenta: { ...acceso, user_id, email, verificado_at: new Date().toISOString() },

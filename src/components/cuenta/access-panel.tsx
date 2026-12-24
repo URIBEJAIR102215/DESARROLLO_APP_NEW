@@ -8,9 +8,10 @@ import { Field, inputClass } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { activarCuenta, consultarEntrada, type Entrada } from "@/lib/auth/access";
 import { nombreHacienda } from "@/lib/auth/hacienda";
-import { getCuenta, type Rol } from "@/lib/auth/session";
+import { getCuenta, guardarSuperadmin, type Rol } from "@/lib/auth/session";
 import { aceptarInvitacion, sendLoginCode, signOut, TURNSTILE_SITE_KEY, useSessionEmail, verifyLoginCode } from "@/lib/sync/auth";
 import { createSupabaseBackend } from "@/lib/sync/supabase-backend";
+import { SolicitudHacienda } from "./solicitud-hacienda";
 import { Turnstile } from "./turnstile";
 
 export const registros = (n: number) => `${n} ${n === 1 ? "registro" : "registros"}`;
@@ -44,18 +45,20 @@ export function useAccion() {
   return { run, busy, error };
 }
 type Run = ReturnType<typeof useAccion>["run"];
+/** Lo que la persona dijo ser. El rol de verdad lo pone la nube. */
+type Quien = Rol | "admin";
 
 /**
  * Entrar a una hacienda. Todos entran con su correo; el código de invitación se
- * pide solo si ese correo todavía no está en ninguna hacienda. Nadie puede
- * registrarse aquí como dueño, y cada correo tiene un solo rol: lo pone la
+ * pide solo si ese correo todavía no está en ninguna hacienda. Para ser dueño se
+ * manda una solicitud que acepta el superadmin, y cada correo tiene un solo rol: lo pone la
  * nube, no el botón que se tocó.
  */
 export function AccessPanel() {
   const { online } = useSync();
   const { email: sessionEmail, ready } = useSessionEmail();
   const { run, busy, error } = useAccion();
-  const [quien, setQuien] = useState<Rol | null>(null);
+  const [quien, setQuien] = useState<Quien | null>(null);
   const [invitacion, setInvitacion] = useState("");
   const [entrada, setEntrada] = useState<Entrada | null>(null);
   /** Ya se le avisó que su correo tiene el otro rol, y siguió */
@@ -69,6 +72,7 @@ export function AccessPanel() {
       await aceptarInvitacion(invitacion);
       e = await consultarEntrada(backend(), correo);
     }
+    if (e.estado === "superadmin") return guardarSuperadmin(e.admin); // AccessGate abre su panel
     const otroRol = e.estado === "listo" && quien !== null && quien !== e.cuenta.rol;
     if (e.estado === "listo" && !otroRol && (e.locales === 0 || getCuenta())) return entrar(e, false);
     setEntrada(e);
@@ -96,11 +100,18 @@ export function AccessPanel() {
             <Button variant="secundario" Icon={HardHat} onClick={() => setQuien("empleado")}>
               Soy empleado
             </Button>
+            <button
+              type="button"
+              onClick={() => setQuien("admin")}
+              className="min-h-14 self-center px-4 text-base text-tenue underline underline-offset-4"
+            >
+              Entrar como administrador
+            </button>
           </>
         ) : (
           <>
             <p className="text-base">
-              Escribe tu correo. Te llega un código de 6 números para entrar.
+              Escribe tu correo{quien === "admin" && " de administrador"}. Te llega un código de 6 números para entrar.
               {quien === "empleado" && " Si es tu primera vez, después te pedimos el código que te dio el dueño."}
             </p>
             <LoginForm busy={busy} online={online} run={run} onDone={continuar} />
@@ -129,7 +140,11 @@ export function AccessPanel() {
         <>
           {otroRol && (
             <p role="alert" className="rounded-xl bg-sol-100 p-3 text-base">
-              {rol === "empleado" ? (
+              {quien === "admin" ? (
+                <>
+                  Este correo no es de administrador. Está registrado como <strong>{rol === "empleado" ? "empleado" : "dueño"}</strong> de {hacienda}.
+                </>
+              ) : rol === "empleado" ? (
                 <>
                   Este correo está registrado como <strong>empleado</strong> de {hacienda}. No puede entrar como dueño.
                 </>
@@ -152,12 +167,18 @@ export function AccessPanel() {
             {otroRol ? `Entrar como ${rol === "empleado" ? "empleado" : "dueño"}` : `Entrar a ${hacienda}`}
           </Button>
         </>
+      ) : entrada?.estado === "sin_hacienda" && quien === "admin" ? (
+        <p role="alert" className="rounded-xl bg-sol-100 p-3 text-base">
+          Este correo no es de administrador. Para volver a empezar, toca Usar otro correo.
+        </p>
       ) : entrada?.estado === "sin_hacienda" ? (
         <>
-          <p className="text-base">
-            {quien === "dueno" ? "Este correo no es dueño de ninguna hacienda." : "Este correo todavía no está en ninguna hacienda."}
-          </p>
-          {quien !== "dueno" && (
+          {!(quien !== "empleado" && entrada.solicitud) && <p className="text-base">Este correo todavía no está en ninguna hacienda.</p>}
+          {/* Quien ya mandó una solicitud ve cómo va, aunque vuelva a abrir la app */}
+          {(quien === "dueno" || (quien === null && entrada.solicitud)) && (
+            <SolicitudHacienda solicitud={entrada.solicitud} onCambio={() => continuar(sessionEmail)} />
+          )}
+          {(quien === "empleado" || (quien === null && !entrada.solicitud)) && (
             <>
               <Field
                 label="Código de invitación"
@@ -179,22 +200,20 @@ export function AccessPanel() {
               </Button>
             </>
           )}
-          {quien !== "empleado" && (
-            <>
-              <p className="text-sm text-tenue">
-                ¿Eres el dueño? Las haciendas no se crean desde la app: quien la instaló debe activar tu correo. Después vuelve y toca Comprobar.
-              </p>
-              <Button variant="secundario" disabled={busy || !online} onClick={() => run(() => continuar(sessionEmail))}>
-                Comprobar
-              </Button>
-            </>
-          )}
-          {quien === "dueno" && (
+          {quien === "dueno" || (quien === null && entrada.solicitud) ? (
             <Button variant="secundario" Icon={HardHat} disabled={busy} onClick={() => setQuien("empleado")}>
               Soy empleado y tengo un código
             </Button>
+          ) : (
+            <Button variant="secundario" Icon={Tractor} disabled={busy} onClick={() => setQuien("dueno")}>
+              Soy el dueño
+            </Button>
           )}
         </>
+      ) : entrada?.estado === "suspendida" ? (
+        <p className="rounded-xl bg-alerta-100 p-3 text-base font-semibold text-alerta-900">
+          {nombreHacienda(entrada.hacienda) ?? "Tu hacienda"} está suspendida. Los datos no se borraron: siguen guardados y vuelven cuando se reactive.
+        </p>
       ) : entrada?.estado === "desactivado" ? (
         <p className="rounded-xl bg-alerta-100 p-3 text-base font-semibold text-alerta-900">El dueño desactivó tu acceso.</p>
       ) : (

@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { Plus, Wallet } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Choice, Field, inputClass } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
@@ -42,7 +42,23 @@ export function ExpensesSection({ animalId }: { animalId: string }) {
   const pendientes = salud.filter((x) => x.costo == null).length;
   const total = rows.reduce((s, e) => s + Number(e.amount), 0) + salud.reduce((s, x) => s + (x.costo ?? 0), 0);
 
+  // Un doble toque no debe guardar dos veces: el ref frena el segundo antes de que React pinte
+  const guardando = useRef(false);
+  const [saving, setSaving] = useState(false);
+
   async function save() {
+    if (guardando.current) return;
+    guardando.current = true;
+    setSaving(true);
+    try {
+      await guardar();
+    } finally {
+      guardando.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function guardar() {
     const value = Number(amount.replace(",", "."));
     if (!cat) return setError("Elige el tipo de gasto.");
     if (!Number.isFinite(value) || value <= 0) return setError("Escribe el valor en dólares.");
@@ -130,7 +146,9 @@ export function ExpensesSection({ animalId }: { animalId: string }) {
           <input id="dgasto" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
         </Field>
         {error && <p className="text-base font-semibold text-alerta-700">{error}</p>}
-        <Button onClick={save}>Guardar gasto</Button>
+        <Button onClick={save} disabled={saving}>
+          {saving ? "Guardando…" : "Guardar gasto"}
+        </Button>
       </Sheet>
     </Section>
   );

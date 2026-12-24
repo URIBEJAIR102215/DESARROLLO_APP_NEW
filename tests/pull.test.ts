@@ -9,7 +9,7 @@ import { listMilk, saveMilk } from "@/lib/db/milk";
 import { patchRecord, saveRecord } from "@/lib/db/repository";
 import { crearSolicitud, listarSolicitudes } from "@/lib/db/solicitudes";
 import { createSupabaseBackend, paraSubir } from "@/lib/sync/supabase-backend";
-import { runSync } from "@/lib/sync/sync-engine";
+import { leerAvisos, runSync } from "@/lib/sync/sync-engine";
 import { DUENO, EMPLEADO, HACIENDA, Nube, usar } from "./fake-cloud";
 
 const photo = { blob: new Blob(["x"]), thumbnail: new Blob(["t"]), takenAt: null, originalSize: 1 };
@@ -111,6 +111,104 @@ describe("dos teléfonos", () => {
     await syncEmpleado();
     expect((await empleado.animals.get(a.id))?.notes).toBe("mansa");
     expect(nube.tabla("animals").get(a.id)).toMatchObject({ notes: "mansa" });
+  });
+
+  describe("dos personas cambian el mismo animal", () => {
+    const pausa = () => new Promise((r) => setTimeout(r, 5));
+    async function lunaEnLosDos() {
+      usar(DUENO);
+      const a = await saveRecord("animals", { ...vaca }, dueno);
+      await syncDueno();
+      await syncEmpleado();
+      return a.id;
+    }
+
+    it("un cambio viejo sin señal no borra uno más nuevo, y se avisa", async () => {
+      const id = await lunaEnLosDos();
+      usar(EMPLEADO);
+      await patchRecord("animals", id, { name: "Luna Empleado" }, empleado); // sin señal
+      await pausa();
+      usar(DUENO);
+      await patchRecord("animals", id, { name: "Luna Dueño", category: "toro" }, dueno);
+      await syncDueno();
+      const r = await syncEmpleado();
+      expect(nube.tabla("animals").get(id)).toMatchObject({ name: "Luna Dueño", category: "toro" });
+      expect(await empleado.animals.get(id)).toMatchObject({ name: "Luna Dueño", category: "toro" });
+      expect(r).toMatchObject({ state: "ok", conflictos: ["Luna Dueño: nombre"] });
+      expect(await leerAvisos(empleado)).toEqual(["Luna Dueño: nombre"]);
+      expect(await empleado.sync_queue.count()).toBe(0);
+    });
+
+    it("si cambian campos distintos, quedan los dos cambios", async () => {
+      const id = await lunaEnLosDos();
+      usar(EMPLEADO);
+      await patchRecord("animals", id, { notes: "cojea" }, empleado);
+      usar(DUENO);
+      await patchRecord("animals", id, { name: "Lunera" }, dueno);
+      await syncDueno();
+      expect(await syncEmpleado()).toMatchObject({ state: "ok", conflictos: [] });
+      await syncDueno();
+      for (const fila of [nube.tabla("animals").get(id), await empleado.animals.get(id), await dueno.animals.get(id)]) {
+        expect(fila).toMatchObject({ name: "Lunera", notes: "cojea" });
+      }
+      expect(await leerAvisos(empleado)).toEqual([]);
+    });
+
+    it("el cambio más nuevo gana aunque suba después", async () => {
+      const id = await lunaEnLosDos();
+      usar(DUENO);
+      await patchRecord("animals", id, { name: "Primero" }, dueno);
+      await syncDueno();
+      await pausa();
+      usar(EMPLEADO);
+      await patchRecord("animals", id, { name: "Después" }, empleado); // no bajó lo del dueño
+      await syncEmpleado();
+      expect(nube.tabla("animals").get(id)).toMatchObject({ name: "Después" });
+    });
+
+    it("lo que se edita mientras se junta tampoco se pierde", async () => {
+      const id = await lunaEnLosDos();
+      usar(DUENO);
+      await patchRecord("animals", id, { name: "A" }, dueno);
+      nube.alSubir = async () => {
+        nube.alSubir = () => {};
+        await patchRecord("animals", id, { notes: "x" }, dueno);
+      };
+      await syncDueno();
+      expect(await dueno.sync_queue.count()).toBe(1);
+      await syncDueno();
+      expect(nube.tabla("animals").get(id)).toMatchObject({ name: "A", notes: "x" });
+      expect(await dueno.sync_queue.count()).toBe(0);
+    });
+
+    it("un campo que no viene en lo guardado no se borra en la nube", async () => {
+      const id = await lunaEnLosDos();
+      nube.poner("animals", { ...nube.tabla("animals").get(id), notes: "mansa" });
+      await syncDueno();
+      usar(DUENO);
+      const sinNotas = { ...(await dueno.animals.get(id))! };
+      delete sinNotas.notes;
+      await saveRecord("animals", { ...sinNotas, name: "Lunita" }, dueno);
+      await syncDueno();
+      expect(nube.tabla("animals").get(id)).toMatchObject({ name: "Lunita", notes: "mansa" });
+    });
+
+    it("si la nube no deja guardar, lo dice y no culpa a otra persona", async () => {
+      const id = await lunaEnLosDos();
+      usar(DUENO);
+      await patchRecord("animals", id, { name: "X" }, dueno);
+      const tel = nube.telefono(DUENO);
+      const r = await runSync({ ...tel, actualizarSi: async () => null }, dueno);
+      expect(r).toMatchObject({ state: "ok", failed: 1 });
+      expect((await dueno.sync_queue.toArray())[0]).toMatchObject({ status: "error", last_error: "La nube no permitió guardar este cambio." });
+    });
+
+    it("guardar sin cambiar nada no deja nada por subir", async () => {
+      const id = await lunaEnLosDos();
+      usar(DUENO);
+      await patchRecord("animals", id, { name: "Luna" }, dueno);
+      expect(await dueno.sync_queue.count()).toBe(0);
+    });
   });
 
   it("mismo día de leche en dos teléfonos: queda un solo registro, el más reciente", async () => {
