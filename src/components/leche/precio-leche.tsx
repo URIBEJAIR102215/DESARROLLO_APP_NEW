@@ -3,6 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { Save } from "lucide-react";
 import { useState } from "react";
+import { AvisoGuardado } from "@/components/ui/aviso-guardado";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { textoError } from "@/lib/db/error-guardar";
@@ -18,19 +19,20 @@ export function PrecioLeche() {
   /** null = sin tocar: muestra el último precio */
   const [price, setPrice] = useState<string | null>(null);
   const [desde, setDesde] = useState(today);
-  const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function save() {
-    setMsg(null);
+    setError(null);
     setSaving(true);
     try {
       const p = await guardarPrecioLeche(desde, parseDecimal(price ?? paraCampo(actual), { miles: false }) ?? NaN);
-      setMsg({ ok: true, texto: `Guardado: ${usd(p)} por litro desde el ${formatDateEC(desde)}.` });
+      setSaved(`${usd(p)} por litro desde el ${formatDateEC(desde)}.`);
       setPrice(null);
       setDesde(today);
     } catch (e) {
-      setMsg({ ok: false, texto: textoError(e) });
+      setError(textoError(e));
     } finally {
       setSaving(false);
     }
@@ -52,9 +54,10 @@ export function PrecioLeche() {
       <p className="-mt-2 text-sm text-tenue">
         {rige ? `El de ahora rige desde el ${formatDateEC(rige)}. Cámbialo solo cuando cambie.` : "Si ya hay días anotados, elige el primero para que todos tengan precio."}
       </p>
-      {msg && (
-        <p role={msg.ok ? "status" : "alert"} className={`rounded-xl px-4 py-3 text-base font-semibold ${msg.ok ? "bg-pasto-100 text-pasto-900" : "bg-alerta-100 text-alerta-900"}`}>
-          {msg.texto}
+      <AvisoGuardado texto={saved} onClose={() => setSaved(null)} />
+      {error && (
+        <p role="alert" className="rounded-xl bg-alerta-100 px-4 py-3 text-base font-semibold text-alerta-900">
+          {error}
         </p>
       )}
       <Button Icon={Save} onClick={() => void save()} disabled={saving || (price === null && desde === today)}>

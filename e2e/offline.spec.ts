@@ -237,11 +237,14 @@ test.describe("sin internet", () => {
     await page.goto("/leche");
     await page.fill("#litros", "15");
     await page.getByRole("button", { name: "Guardar leche" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText("15 litros");
+    await expect(page.getByRole("dialog", { name: "Guardado" })).toContainText("15 litros");
+    await page.getByRole("dialog", { name: "Guardado" }).getByRole("button", { name: "OK" }).click();
+    await expect(page.getByRole("dialog", { name: "Guardado" })).toHaveCount(0);
     await page.fill("#fleche", fechaLocal(-1));
     await page.fill("#litros", "10");
     await page.getByRole("button", { name: "Guardar leche" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText("10 litros");
+    await expect(page.getByRole("dialog", { name: "Guardado" })).toContainText("10 litros");
+    await page.getByRole("dialog", { name: "Guardado" }).getByRole("button", { name: "Cerrar" }).click();
 
     // El dueño no registra litros: pone el precio y ve el mes
     await entrarComo("dueno");
@@ -251,7 +254,8 @@ test.describe("sin internet", () => {
     await page.fill("#precio", "0,45");
     await page.fill("#precio-desde", fechaLocal(-1));
     await page.getByRole("button", { name: "Guardar precio" }).click();
-    await expect(page.getByText(/Guardado: .*0,45 por litro/)).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Guardado" })).toContainText(/0,45 por litro/);
+    await page.getByRole("dialog", { name: "Guardado" }).getByRole("button", { name: "OK" }).click();
     const dias = page.getByRole("list", { name: "Días del mes" });
     await expect(dias).toContainText(/15 L[^]*0,45 c\/u = [^]*6,75/);
     await dias.getByRole("button").first().click();

@@ -1,9 +1,10 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { CircleCheck, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import { useRef, useState } from "react";
 import { PhotoPicker } from "@/components/photo-picker";
+import { AvisoGuardado } from "@/components/ui/aviso-guardado";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { textoError } from "@/lib/db/error-guardar";
@@ -58,14 +59,7 @@ export function RegistroLeche() {
 
   return (
     <>
-      {saved && (
-        <div role="alert" className="flex items-start gap-3 rounded-2xl bg-pasto-100 p-4 text-pasto-900">
-          <CircleCheck aria-hidden className="mt-0.5 size-8 shrink-0" strokeWidth={2.5} />
-          <p className="text-base">
-            <strong>Guardado.</strong> {saved}
-          </p>
-        </div>
-      )}
+      <AvisoGuardado texto={saved} onClose={() => setSaved(null)} />
 
       <section aria-labelledby="registrar" className="flex flex-col gap-4">
         <h2 id="registrar" className="text-lg font-bold">

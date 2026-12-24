@@ -73,7 +73,10 @@ test("empleado: registra leche y pide una baja sin señal, sin ver dinero", asyn
   await page.fill("#litros", "12");
   await expect(page.locator("#precio")).toHaveCount(0);
   await page.getByRole("button", { name: "Guardar leche" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Guardado" })).toContainText("12 litros");
+  // Se ve completo en la pantalla aunque el botón esté al final del formulario
+  await expect(page.getByRole("dialog", { name: "Guardado" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("dialog", { name: "Guardado" })).toContainText("12 litros");
+  await page.getByRole("dialog", { name: "Guardado" }).getByRole("button", { name: "OK" }).click();
   await expect(page.locator("main")).not.toContainText(/\$|precio|Dinero|Excel|Diciembre/i);
   await expect(page.getByRole("button", { name: "Mes anterior" })).toHaveCount(0);
 
