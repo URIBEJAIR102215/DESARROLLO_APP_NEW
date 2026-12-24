@@ -105,8 +105,7 @@ tests/                       Pruebas con Vitest
 Necesita Supabase conectado y un correo con el permiso (`DEPLOY.md`, paso 1.6).
 
 1. Con un correo nuevo toca **Soy el dueño** y envía la solicitud: dice "Tu solicitud está en revisión".
-2. En otro teléfono toca **Entrar como administrador** (el link debajo de los dos botones) con el correo del superadmin. La primera
-   vez conecta una app de autenticación con el código QR; las demás veces pide el código de 6 números de esa app. En **Solicitudes**, recházala con un motivo. La persona toca **Comprobar**, lee el motivo y puede
+2. En otro teléfono toca **Entrar como administrador** (el link debajo de los dos botones) con el correo del superadmin. En **Solicitudes**, recházala con un motivo. La persona toca **Comprobar**, lee el motivo y puede
    enviarla otra vez. Acéptala: al comprobar, entra a su hacienda.
 3. En **Haciendas** suspende esa hacienda: al dueño y a sus empleados se les bloquea la app. Reactívala y todo sigue igual.
 4. **Eliminar** borra la hacienda con todo lo suyo y no se puede deshacer: hay que escribir su nombre. Pruébalo solo con una hacienda de prueba.
