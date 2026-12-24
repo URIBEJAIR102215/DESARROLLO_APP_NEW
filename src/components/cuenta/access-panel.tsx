@@ -98,7 +98,7 @@ export function AccessPanel() {
               Soy el dueño
             </Button>
             <Button variant="secundario" Icon={HardHat} onClick={() => setQuien("empleado")}>
-              Soy empleado
+              Soy colaborador
             </Button>
             <button
               type="button"
@@ -142,15 +142,15 @@ export function AccessPanel() {
             <p role="alert" className="rounded-xl bg-sol-100 p-3 text-base">
               {quien === "admin" ? (
                 <>
-                  Este correo no es de administrador. Está registrado como <strong>{rol === "empleado" ? "empleado" : "dueño"}</strong> de {hacienda}.
+                  Este correo no es de administrador. Está registrado como <strong>{rol === "empleado" ? "colaborador" : "dueño"}</strong> de {hacienda}.
                 </>
               ) : rol === "empleado" ? (
                 <>
-                  Este correo está registrado como <strong>empleado</strong> de {hacienda}. No puede entrar como dueño.
+                  Este correo está registrado como <strong>colaborador</strong> de {hacienda}. No puede entrar como dueño.
                 </>
               ) : (
                 <>
-                  Este correo es del <strong>dueño</strong> de {hacienda}. No puede entrar como empleado.
+                  Este correo es del <strong>dueño</strong> de {hacienda}. No puede entrar como colaborador.
                 </>
               )}
             </p>
@@ -164,7 +164,7 @@ export function AccessPanel() {
             disabled={busy}
             onClick={() => (rol === "dueno" && listo.locales > 0 ? setAvisado(true) : void run(() => entrar(listo, false)))}
           >
-            {otroRol ? `Entrar como ${rol === "empleado" ? "empleado" : "dueño"}` : `Entrar a ${hacienda}`}
+            {otroRol ? `Entrar como ${rol === "empleado" ? "colaborador" : "dueño"}` : `Entrar a ${hacienda}`}
           </Button>
         </>
       ) : entrada?.estado === "sin_hacienda" && quien === "admin" ? (
@@ -196,13 +196,13 @@ export function AccessPanel() {
                 />
               </Field>
               <Button disabled={busy || !online || !invitacion.trim()} onClick={() => run(() => continuar(sessionEmail))}>
-                Unirme como empleado
+                Unirme como colaborador
               </Button>
             </>
           )}
           {quien === "dueno" || (quien === null && entrada.solicitud) ? (
             <Button variant="secundario" Icon={HardHat} disabled={busy} onClick={() => setQuien("empleado")}>
-              Soy empleado y tengo un código
+              Soy colaborador y tengo un código
             </Button>
           ) : (
             <Button variant="secundario" Icon={Tractor} disabled={busy} onClick={() => setQuien("dueno")}>
@@ -255,7 +255,7 @@ export function AccessPanel() {
               Este teléfono tiene <strong>{registros(listo.locales)}</strong> de antes de entrar, sin copia en la nube. ¿Son de{" "}
               <strong>{nombreHacienda(listo.cuenta.hacienda) ?? "tu hacienda"}</strong>?
             </p>
-            <p className="text-base">Si los vinculas, se suben y tus empleados también los verán, menos los precios y gastos.</p>
+            <p className="text-base">Si los vinculas, se suben y tus colaboradores también los verán, menos los precios y gastos.</p>
             {error}
             <Button Icon={Link2} disabled={busy || !online} onClick={() => run(() => entrar(listo, true))}>
               {busy ? "Un momento…" : "Sí, vincularlos"}

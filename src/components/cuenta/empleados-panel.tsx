@@ -57,7 +57,7 @@ export function EmpleadosPanel() {
   }
 
   const mensaje = nueva
-    ? `${nueva.nombre}, entra a Mi Ganado en ${window.location.origin}, toca "Soy empleado", entra con tu correo y, cuando te lo pida, escribe este código: ${nueva.codigo}. Sirve una sola vez y vence el ${fecha(nueva.vence_at)}.`
+    ? `${nueva.nombre}, entra a Mi Ganado en ${window.location.origin}, toca "Soy colaborador", entra con tu correo y, cuando te lo pida, escribe este código: ${nueva.codigo}. Sirve una sola vez y vence el ${fecha(nueva.vence_at)}.`
     : "";
 
   const aviso = error && (
@@ -67,17 +67,17 @@ export function EmpleadosPanel() {
   );
 
   return (
-    <Section title="Empleados" Icon={Users}>
-      {!online && <p className="rounded-xl bg-sol-100 p-3 text-base">Necesitas señal para ver y cambiar a tus empleados.</p>}
+    <Section title="Colaboradores" Icon={Users}>
+      {!online && <p className="rounded-xl bg-sol-100 p-3 text-base">Necesitas señal para ver y cambiar a tus colaboradores.</p>}
       {!invitar && !quitar && aviso}
       {online && !lista && !error && <p className="text-base text-tenue">Cargando…</p>}
-      {lista && lista.empleados.length === 0 && <p className="text-base">Todavía no tienes empleados. Crea un código y envíaselo.</p>}
+      {lista && lista.empleados.length === 0 && <p className="text-base">Todavía no tienes colaboradores. Crea un código y envíaselo.</p>}
       {lista && lista.empleados.length > 0 && (
-        <ul aria-label="Lista de empleados" className="divide-y divide-linea">
+        <ul aria-label="Lista de colaboradores" className="divide-y divide-linea">
           {lista.empleados.map((e) => (
             <li key={e.user_id} className="flex min-h-16 items-center justify-between gap-2 py-1">
               <span className="min-w-0">
-                <span className="block truncate text-base font-semibold">{e.nombre ?? "Empleado sin nombre"}</span>
+                <span className="block truncate text-base font-semibold">{e.nombre ?? "Colaborador sin nombre"}</span>
                 <span className={`block text-sm ${e.activo ? "text-tenue" : "font-semibold text-alerta-700"}`}>
                   {e.activo ? `Activo desde el ${fecha(e.created_at)}` : "Desactivado"}
                 </span>
@@ -85,7 +85,7 @@ export function EmpleadosPanel() {
               <button
                 type="button"
                 disabled={busy || !online}
-                aria-label={`${e.activo ? "Desactivar" : "Activar"} a ${e.nombre ?? "empleado"}`}
+                aria-label={`${e.activo ? "Desactivar" : "Activar"} a ${e.nombre ?? "colaborador"}`}
                 onClick={() => {
                   setError(null);
                   if (e.activo) setQuitar(e);
@@ -100,7 +100,7 @@ export function EmpleadosPanel() {
         </ul>
       )}
       {lista && lista.empleados.length > 0 && (
-        <p className="text-sm text-tenue">Si un empleado cambia de teléfono no necesita otro código: entra con su mismo correo.</p>
+        <p className="text-sm text-tenue">Si un colaborador cambia de teléfono no necesita otro código: entra con su mismo correo.</p>
       )}
       {lista && lista.invitaciones.length > 0 && (
         <div>
@@ -114,7 +114,7 @@ export function EmpleadosPanel() {
                 <button
                   type="button"
                   disabled={busy || !online}
-                  aria-label={`Anular el código de ${i.nombre ?? "empleado"}`}
+                  aria-label={`Anular el código de ${i.nombre ?? "colaborador"}`}
                   onClick={() => void run(() => revocarInvitacion(i.id))}
                   className={`${enlace} text-alerta-700`}
                 >
@@ -136,10 +136,10 @@ export function EmpleadosPanel() {
           setInvitar(true);
         }}
       >
-        Invitar empleado
+        Invitar colaborador
       </Button>
 
-      <Sheet open={invitar} title="Invitar empleado" onClose={() => setInvitar(false)}>
+      <Sheet open={invitar} title="Invitar colaborador" onClose={() => setInvitar(false)}>
         {nueva ? (
           <>
             <p className="text-base">
@@ -172,8 +172,8 @@ export function EmpleadosPanel() {
           </>
         ) : (
           <>
-            <p className="text-base">Tu empleado podrá ver y registrar animales, salud, peso y litros de leche. No verá precios ni gastos.</p>
-            <Field label="Nombre del empleado" htmlFor="nempleado">
+            <p className="text-base">Tu colaborador podrá ver y registrar animales, salud, peso y litros de leche. No verá precios ni gastos.</p>
+            <Field label="Nombre del colaborador" htmlFor="nempleado">
               <input id="nempleado" value={nombre} onChange={(e) => setNombre(e.target.value)} className={inputClass} autoComplete="off" />
             </Field>
             {aviso}
@@ -187,7 +187,7 @@ export function EmpleadosPanel() {
         )}
       </Sheet>
 
-      <Sheet open={quitar !== null} title={`Desactivar a ${quitar?.nombre ?? "empleado"}`} onClose={() => setQuitar(null)}>
+      <Sheet open={quitar !== null} title={`Desactivar a ${quitar?.nombre ?? "colaborador"}`} onClose={() => setQuitar(null)}>
         <p className="text-base">
           Ya no podrá subir ni bajar datos, y la app se le bloquea cuando su teléfono tenga señal. Lo que registró se conserva y puedes activarlo otra
           vez.

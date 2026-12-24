@@ -43,7 +43,7 @@ export async function leerPersonas(cliente?: SupabaseClient): Promise<Map<string
   const { data, error } = await nube(cliente).from("perfiles").select("user_id,nombre,rol");
   revisar(error);
   const filas = (data ?? []) as { user_id: string; nombre: string | null; rol: string }[];
-  return new Map(filas.map((p) => [p.user_id, p.nombre ?? (p.rol === "dueno" ? "El dueño" : "Un empleado")]));
+  return new Map(filas.map((p) => [p.user_id, p.nombre ?? (p.rol === "dueno" ? "El dueño" : "Un colaborador")]));
 }
 
 const TABLA: Record<string, string> = {

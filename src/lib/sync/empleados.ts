@@ -60,7 +60,7 @@ export async function listarInvitaciones(cliente?: SupabaseClient): Promise<Invi
 }
 
 export async function crearInvitacion(nombre: string, cliente?: SupabaseClient): Promise<InvitacionNueva> {
-  if (!nombre.trim()) throw new Error("Escribe el nombre del empleado.");
+  if (!nombre.trim()) throw new Error("Escribe el nombre del colaborador.");
   const { data, error } = await nube(cliente).rpc("crear_invitacion", { p_nombre: nombre.trim() });
   revisar(error);
   const fila = (data as InvitacionNueva[] | null)?.[0];

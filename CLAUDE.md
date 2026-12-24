@@ -70,7 +70,7 @@ en el teléfono** y abran sin internet.
    (lista en `src/lib/salud/vacunas.ts`, sin costo) y "Preñez" (monta con toro elegible o inseminación con pajilla). En la BD siguen las categorías
    `desparasitacion` / `vitaminas` / `vacunacion` (`tratamiento` solo para datos viejos); la preñez va en
    `reproductive_events`. Ya no se piden días de retiro.
-6a. **Roles:** `dueno` y `empleado`. El dinero va en tablas aparte (`TABLAS_FINANCIERAS`) que un empleado nunca guarda
+6a. **Roles:** `dueno` y `empleado` (en pantalla se dice siempre "colaborador"; en el código y la base sigue `empleado`). El dinero va en tablas aparte (`TABLAS_FINANCIERAS`) que un empleado nunca guarda
    ni descarga. Cada cuenta tiene su propia base Dexie. Detalle en `docs/PLAN_ROLES_Y_MEJORAS.md`.
 6f. **Superadmin:** cuenta aparte (`private.superadmins`, se da solo con `private.hacer_superadmin` en el SQL Editor). Acepta o rechaza
    solicitudes de dueño, suspende haciendas y limpia correos sin uso. Nunca ve ganado, fotos, leche ni dinero, y no guarda nada en

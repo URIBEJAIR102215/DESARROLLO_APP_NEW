@@ -84,7 +84,7 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
    4. El nombre se puede cambiar después: el dueño lo hace en *Respaldo > Cambiar nombre*. Si quedó el
       texto de ejemplo, la app se lo pregunta al entrar.
 
-   Los empleados entran con un código de un solo uso: el dueño lo crea en *Respaldo > Empleados > Invitar empleado* y vence
+   Los empleados entran con un código de un solo uso: el dueño lo crea en *Respaldo > Colaboradores > Invitar colaborador* y vence
    en 7 días. Se usa solo la primera vez: si cambia de teléfono, entra con su mismo correo y ya.
 
 **Prueba local con la nube:** copia `.env.example` a `.env.local`, pega las dos llaves y corre
@@ -129,11 +129,11 @@ por eso se usa un túnel. Hazlo con los pasos 1.1 a 1.5 ya listos.
 
    Recarga la app y toca *Continuar*: en *Respaldo* debe decir "Dueño de La Esperanza". Si ese navegador ya tenía datos `Sin respaldo`,
    pregunta si los vinculas.
-6. **Invitar al empleado:** *Respaldo > Empleados > Invitar empleado* → nombre → *Crear código*. Anota el código
+6. **Invitar al empleado:** *Respaldo > Colaboradores > Invitar colaborador* → nombre → *Crear código*. Anota el código
    (un solo uso, vence en 7 días).
-7. **Empleado en el celular:** abre el link del túnel → *Soy empleado* → el otro correo → su código de 6 números →
+7. **Empleado en el celular:** abre el link del túnel → *Soy colaborador* → el otro correo → su código de 6 números →
    el código de invitación (solo la primera vez). Debe ver
-   el ganado del dueño y en *Respaldo* "Empleado de La Esperanza".
+   el ganado del dueño y en *Respaldo* "Colaborador de La Esperanza".
 8. **Validar la sincronización** (en cada paso toca *Respaldo > Subir ahora* en el aparato que guardó):
 
    | Quién | Qué hace | Qué debe pasar |
@@ -145,7 +145,7 @@ por eso se usa un túnel. Hazlo con los pasos 1.1 a 1.5 ya listos.
 
    En el celular del empleado no debe aparecer nada con `$`. El Table Editor de Supabase muestra todo porque entra como
    administrador: la prueba de que un empleado no lee dinero en la nube es `pruebas_roles.sql` (paso 2.1).
-9. Al terminar, cierra la terminal del túnel. Para dejar de usar el empleado de prueba: *Respaldo > Empleados* → desactivarlo.
+9. Al terminar, cierra la terminal del túnel. Para dejar de usar el empleado de prueba: *Respaldo > Colaboradores* → desactivarlo.
 
 ## 3. Vercel (el link público)
 

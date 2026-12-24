@@ -207,7 +207,7 @@ export function AdminPanel() {
                   <p className="text-base">{h.dueno ?? "Dueño sin nombre"}</p>
                   <p className="text-sm text-tenue">{h.correo ?? "Sin dueño"}</p>
                   <p className="text-sm text-tenue">
-                    {cuantos(h.empleados, "empleado activo", "empleados activos")}, desde el {fecha(h.creada_at)}
+                    {cuantos(h.empleados, "colaborador activo", "colaboradores activos")}, desde el {fecha(h.creada_at)}
                   </p>
                 </div>
                 <Telefono numero={h.telefono} />
@@ -344,7 +344,7 @@ export function AdminPanel() {
         {paso?.que === "suspender" && (
           <>
             <p className="text-base">
-              Ni el dueño ni los empleados de <strong>{paso.h.nombre}</strong> podrán entrar, subir o bajar datos. La app se les bloquea cuando el
+              Ni el dueño ni los colaboradores de <strong>{paso.h.nombre}</strong> podrán entrar, subir o bajar datos. La app se les bloquea cuando el
               teléfono tenga señal. No se borra nada y puedes reactivarla cuando quieras.
             </p>
             {error}
@@ -366,7 +366,7 @@ export function AdminPanel() {
         {paso?.que === "borrar" && (
           <>
             <p className="text-base">
-              Se borran <strong>{cuantos(paso.ids.length, "correo", "correos")}</strong> para siempre. Ninguno es dueño ni empleado. Si alguien quiere
+              Se borran <strong>{cuantos(paso.ids.length, "correo", "correos")}</strong> para siempre. Ninguno es dueño ni colaborador. Si alguien quiere
               volver, pide un código nuevo con su correo.
             </p>
             {error}

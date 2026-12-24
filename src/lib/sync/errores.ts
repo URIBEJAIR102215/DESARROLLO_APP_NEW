@@ -18,7 +18,8 @@ const esNuestro = (e: ErrorNube) => e.code === "P0001" || (e.code === "42501" &&
 /** Error de la base (tablas, funciones, Storage). */
 export function mensajeBase(e: ErrorNube): string {
   if (esSinSenal(e)) return "No hay señal. Inténtalo otra vez.";
-  if (esNuestro(e)) return e.message;
+  // En la base el rol se llama "empleado"; a la persona se le dice "colaborador"
+  if (esNuestro(e)) return e.message.replace(/empleado/g, "colaborador");
   if (e.code === "42501" || /row-level security|permission denied|unauthorized/i.test(e.message) || e.status === 401 || e.status === 403)
     return "La nube no dio permiso. Revisa que tu cuenta siga activa en la hacienda.";
   if (e.code === "23505") return "Ya existe un registro igual en la nube.";

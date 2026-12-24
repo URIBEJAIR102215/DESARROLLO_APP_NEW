@@ -15,7 +15,7 @@ import { CerrarOtras } from "./cerrar-otras";
 import { backend, LoginForm, registros, useAccion } from "./access-panel";
 import { CambiarNombreHacienda } from "./nombre-hacienda";
 
-const ROL_LABEL: Record<Rol, string> = { dueno: "Dueño", empleado: "Empleado" };
+const ROL_LABEL: Record<Rol, string> = { dueno: "Dueño", empleado: "Colaborador" };
 
 /** Sesión del teléfono: con qué cuenta se trabaja y cerrar sesión. Para entrar está AccessGate. */
 export function SessionPanel() {
@@ -25,7 +25,7 @@ export function SessionPanel() {
       <>
         <p className="rounded-2xl bg-sol-100 p-4 text-base">
           La nube todavía no está conectada (faltan las llaves de Supabase en <code>.env.local</code>). Todo se guarda
-          en este teléfono sin problema. Para invitar empleados hace falta la nube.
+          en este teléfono sin problema. Para invitar colaboradores hace falta la nube.
         </p>
         {rolDevHabilitado() && <RolDev />}
       </>
@@ -98,7 +98,7 @@ function Sesion({ cuenta }: { cuenta: Cuenta }) {
           </p>
           <p className="text-base text-tenue">
             Si ese teléfono nunca vuelve a tener internet, la app no se entera: ahí lo protege su clave de pantalla.
-            {cuenta.rol === "dueno" && " Si el teléfono es de un empleado, desactívalo en Empleados."}
+            {cuenta.rol === "dueno" && " Si el teléfono es de un colaborador, desactívalo en Colaboradores."}
           </p>
         </CerrarOtras>
       )}
@@ -143,7 +143,7 @@ function RolDev() {
         onChange={setRolDev}
         options={[
           { value: "dueno", label: "Dueño" },
-          { value: "empleado", label: "Empleado" },
+          { value: "empleado", label: "Colaborador" },
         ]}
       />
       <p className="text-sm text-tenue">Cambia lo que se ve. No borra nada.</p>

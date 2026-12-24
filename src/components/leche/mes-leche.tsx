@@ -68,7 +68,7 @@ export function MesLeche() {
         </div>
       </div>
       {monthRows.length === 0 ? (
-        <p className="tarjeta px-4 py-3 text-base">Sin registros este mes. Los litros los anota tu empleado.</p>
+        <p className="tarjeta px-4 py-3 text-base">Sin registros este mes. Los litros los anota tu colaborador.</p>
       ) : (
         <ul className="divide-y divide-linea tarjeta px-4" aria-label="Días del mes">
           {monthRows.map((r) => {

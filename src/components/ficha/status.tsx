@@ -79,7 +79,7 @@ export function StatusBlock({ animal }: { animal: Animal }) {
         <Field label="Fecha" htmlFor="fbaja">
           <input id="fbaja" type="date" max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
         </Field>
-        <Field label="Detalle (opcional)" htmlFor="nbaja" hint={pick === "vendido" ? "Ej.: comprador. Tus empleados también ven este texto." : undefined}>
+        <Field label="Detalle (opcional)" htmlFor="nbaja" hint={pick === "vendido" ? "Ej.: comprador. Tus colaboradores también ven este texto." : undefined}>
           <input id="nbaja" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
         </Field>
         {aviso}

@@ -89,15 +89,15 @@ tests/                       Pruebas con Vitest
 4. **Vacunación:** al escribir aparecen las vacunas de `src/lib/salud/vacunas.ts`. No hay campo de costo.
 5. **Preñez:** solo salen hembras de 15 meses o más. En "Monta natural" el toro se elige de la lista; sin toros aparece
    **Registrar Animal**. En "Inseminación artificial (IA)" se escribe la pajilla.
-6. Como **Empleado** (selector de prueba): hay ml del frasco, pero no precio ni costo.
+6. Como **Colaborador** (selector de prueba): hay ml del frasco, pero no precio ni costo.
 
 ## Cómo probar los roles (Fases 2 y 3 de `docs/PLAN_ROLES_Y_MEJORAS.md`)
 
-1. Sin `.env.local`, corre `npm run dev`, toca el indicador de arriba y en **Probar como** elige **Empleado**.
+1. Sin `.env.local`, corre `npm run dev`, toca el indicador de arriba y en **Probar como** elige **Colaborador**.
 2. En **Leche** solo quedan día, litros, foto y notas, y en una ficha no aparecen los gastos.
 3. En la ficha, toca **Solicitar baja**: queda en "Pendiente de subir" y el animal sigue activo.
 4. Vuelve a **Dueño**: en **Inicio** está la solicitud para aprobarla o rechazarla, y el dinero sigue en Leche.
-5. Con Supabase conectado (`DEPLOY.md`), la app abre en la pantalla de acceso y el dueño invita en **Respaldo > Empleados**.
+5. Con Supabase conectado (`DEPLOY.md`), la app abre en la pantalla de acceso y el dueño invita en **Respaldo > Colaboradores**.
    El selector no existe en la app publicada.
 
 ## Cómo probar el superadmin
