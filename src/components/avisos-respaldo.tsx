@@ -1,6 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
+import { useEffect, useState } from "react";
 import { getDB } from "@/lib/db/dexie";
 import { borrarAvisos, leerAvisos } from "@/lib/sync/sync-engine";
 
@@ -15,11 +16,17 @@ const DIA_MS = 24 * 60 * 60 * 1000;
  */
 export function AvisosRespaldo() {
   const avisos = useLiveQuery(() => leerAvisos(), [], []);
+  // Si la app queda abierta varios días, el conteo igual avanza
+  const [hora, setHora] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setHora((h) => h + 1), 60 * 60 * 1000);
+    return () => clearInterval(t);
+  }, []);
   // Días que lleva sin subir lo más viejo de la cola (se calcula al leer la cola, no al pintar)
   const dias = useLiveQuery(async () => {
     const masViejo = (await getDB().sync_queue.orderBy("seq").first())?.created_at;
     return masViejo ? Math.floor((Date.now() - Date.parse(masViejo)) / DIA_MS) : 0;
-  }, [], 0);
+  }, [hora], 0);
 
   if (avisos.length === 0 && dias < DIAS_SIN_SUBIR) return null;
   return (

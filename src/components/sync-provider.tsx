@@ -73,9 +73,10 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   // Pide que el navegador no borre los datos del teléfono aunque falte espacio.
   // El navegador decide (en iPhone suele aceptarlo si la app está en la pantalla de inicio).
+  const hayDatos = Boolean(userId) || pending.total > 0;
   useEffect(() => {
-    void pedirGuardadoPermanente();
-  }, []);
+    if (hayDatos) void pedirGuardadoPermanente();
+  }, [hayDatos]);
 
   // Si otra pestaña cambia de cuenta, esta se recarga para no mostrar datos de la anterior
   useEffect(() => {

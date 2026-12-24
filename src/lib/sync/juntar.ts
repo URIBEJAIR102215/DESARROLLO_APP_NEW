@@ -18,9 +18,12 @@ const INTENTOS = 5;
 
 /** null = la fila no existe en la nube (hay que crearla entera). */
 export async function juntar(backend: Lectora, item: SyncQueueItem, local: Fila): Promise<{ fila: Fila; perdidos: string[] } | null> {
+  let intentada: string | null = null;
   for (let i = 0; i < INTENTOS; i++) {
     const nube = await backend.leer(item.table, item.record_id);
     if (!nube) return null;
+    // La escritura no entró y nadie cambió la fila: la nube no deja cambiarla
+    if (intentada !== null && String(nube.server_updated_at) === intentada) throw new Error("La nube no permitió guardar este cambio.");
     const suyaMasNueva = Date.parse(String(nube.updated_at)) > Date.parse(String(local.updated_at));
     const envio: Fila = {};
     const perdidos: string[] = [];
@@ -31,7 +34,8 @@ export async function juntar(backend: Lectora, item: SyncQueueItem, local: Fila)
       else envio[c] = local[c] ?? null;
     }
     if (Object.keys(envio).length === 0) return { fila: nube, perdidos };
-    const fila = await backend.actualizarSi(item.table, item.record_id, envio, String(nube.server_updated_at));
+    intentada = String(nube.server_updated_at);
+    const fila = await backend.actualizarSi(item.table, item.record_id, envio, intentada);
     if (fila) return { fila, perdidos };
   }
   throw new Error("Otra persona está cambiando este registro al mismo tiempo. Se intenta otra vez luego.");

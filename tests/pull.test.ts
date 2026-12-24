@@ -181,6 +181,28 @@ describe("dos teléfonos", () => {
       expect(await dueno.sync_queue.count()).toBe(0);
     });
 
+    it("un campo que no viene en lo guardado no se borra en la nube", async () => {
+      const id = await lunaEnLosDos();
+      nube.poner("animals", { ...nube.tabla("animals").get(id), notes: "mansa" });
+      await syncDueno();
+      usar(DUENO);
+      const sinNotas = { ...(await dueno.animals.get(id))! };
+      delete sinNotas.notes;
+      await saveRecord("animals", { ...sinNotas, name: "Lunita" }, dueno);
+      await syncDueno();
+      expect(nube.tabla("animals").get(id)).toMatchObject({ name: "Lunita", notes: "mansa" });
+    });
+
+    it("si la nube no deja guardar, lo dice y no culpa a otra persona", async () => {
+      const id = await lunaEnLosDos();
+      usar(DUENO);
+      await patchRecord("animals", id, { name: "X" }, dueno);
+      const tel = nube.telefono(DUENO);
+      const r = await runSync({ ...tel, actualizarSi: async () => null }, dueno);
+      expect(r).toMatchObject({ state: "ok", failed: 1 });
+      expect((await dueno.sync_queue.toArray())[0]).toMatchObject({ status: "error", last_error: "La nube no permitió guardar este cambio." });
+    });
+
     it("guardar sin cambiar nada no deja nada por subir", async () => {
       const id = await lunaEnLosDos();
       usar(DUENO);

@@ -122,7 +122,8 @@ export async function saveRecord<T extends SyncedTableName>(
   await db.transaction("rw", db.table(table), db.sync_queue, async () => {
     const antes = (await db.table(table).get(row.id)) as Record<string, unknown> | undefined;
     const nueva = row as unknown as Record<string, unknown>;
-    const campos = Object.keys({ ...antes, ...nueva }).filter((c) => !AUTOMATICOS.includes(c) && (!antes || !igual(antes[c], nueva[c])));
+    // Un campo que no viene no se toca en la nube, como pasaba al subir la fila entera
+    const campos = Object.keys(nueva).filter((c) => nueva[c] !== undefined && !AUTOMATICOS.includes(c) && (!antes || !igual(antes[c], nueva[c])));
     await db.table(table).put(row);
     if (antes && campos.length === 0) return; // nada cambió: no hay nada que subir
     await enqueue(db, "upsert", table, row.id, null, { campos, antes: antes ? tomar(antes, campos) : {}, nueva: !antes });
