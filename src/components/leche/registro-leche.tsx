@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { PhotoPicker } from "@/components/photo-picker";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
+import { textoError } from "@/lib/db/error-guardar";
 import { formatDateEC, todayISO } from "@/lib/dates/dates";
 import { litros, milkForDate, paraCampo, saveMilk } from "@/lib/db/milk";
 import type { ProcessedPhoto } from "@/lib/images/compress";
@@ -49,7 +50,7 @@ export function RegistroLeche() {
       setPhoto(null);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo guardar.");
+      setError(textoError(e));
     } finally {
       setSaving(false);
     }

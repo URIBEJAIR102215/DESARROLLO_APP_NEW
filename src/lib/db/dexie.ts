@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import { BASE_LOCAL, getCuenta, nombreBase } from "@/lib/auth/session";
+import { aBlob } from "@/lib/images/bytes";
 import { separarLeche } from "./milk-migration";
 import type {
   Animal,
@@ -83,6 +84,8 @@ export class GanaderiaDB extends Dexie {
     this.version(5).stores({
       health_records: "id, animal_id, category, event_date, next_due_date, group_application_id, producto_id",
     });
+    // Donde Safari no guarda archivos, la foto está en bytes: se devuelve siempre como Blob
+    this.photos.hook("reading", (f) => f && { ...f, blob: aBlob(f.blob) as Blob, thumbnail: aBlob(f.thumbnail) });
   }
 }
 

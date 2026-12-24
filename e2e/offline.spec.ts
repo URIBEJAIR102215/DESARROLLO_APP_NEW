@@ -97,6 +97,26 @@ test.describe("sin internet", () => {
     await expect(conteo).toContainText(/1\s*Vacas?\s*0\s*Toros?\s*1\s*Terneros?/);
   });
 
+  test("Safari en pestaña privada: sin guardar archivos, la foto igual se registra y se ve", async ({ page }) => {
+    // Imita a Safari: rechaza cualquier Blob que se intente guardar en IndexedDB
+    await page.addInitScript(() => {
+      const tiene = (v: unknown): boolean => v instanceof Blob || (!!v && typeof v === "object" && Object.values(v).some(tiene));
+      for (const m of ["put", "add"] as const) {
+        const real = IDBObjectStore.prototype[m];
+        IDBObjectStore.prototype[m] = function (this: IDBObjectStore, v: unknown, ...k: [IDBValidKey?]) {
+          if (tiene(v)) throw new DOMException("Error preparing Blob/File data to be stored in object store", "UnknownError");
+          return real.call(this, v, ...k);
+        };
+      }
+    });
+    await registrar(page, { modo: "inventario", nombre: "Luna", categoria: "Vaca", foto: "luna" });
+    await expect(page.getByText("pestaña privada")).toBeVisible();
+    const foto = page.getByRole("img", { name: "Foto de Luna" }).first();
+    await expect.poll(() => foto.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(300);
+    await page.goto("/ganado");
+    await expect.poll(() => foto.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  });
+
   test("Fase 3: desparasitación en grupo a 30 días y alerta roja que abre Salud", async ({ page }) => {
     await registrar(page, { modo: "inventario", nombre: "Luna", categoria: "Vaca", foto: "luna" });
     await registrar(page, { modo: "inventario", nombre: "Canela", categoria: "Vaca", foto: "toro" });

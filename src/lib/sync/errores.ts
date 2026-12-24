@@ -33,7 +33,9 @@ export function mensajeBase(e: ErrorNube): string {
 
 /** Error de Supabase Auth al pedir o escribir el código del correo. */
 export function mensajeAuth(e: ErrorNube): string {
-  if (esSinSenal(e)) return "No hay señal. Inténtalo otra vez.";
+  // Si hay status, el servidor contestó: hay señal aunque el texto diga "timeout" (por ejemplo, cuando el correo tarda en salir)
+  if (!e.status && esSinSenal(e)) return "No hay señal. Inténtalo otra vez.";
+  if (e.status && e.status >= 500) return "El servidor tardó demasiado en responder. Espera un minuto y vuelve a intentarlo.";
   switch (e.code) {
     case "otp_expired":
       return "El código no es correcto o ya venció. Pide uno nuevo.";
@@ -42,7 +44,7 @@ export function mensajeAuth(e: ErrorNube): string {
     case "over_request_rate_limit":
       return "Demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.";
     case "captcha_failed":
-      return "No se pudo comprobar que eres una persona. Vuelve a marcar la casilla.";
+      return "No se pudo enviar el código. Espera a que la casilla esté lista y vuelve a intentarlo.";
     case "email_address_invalid":
       return "Ese correo no es válido.";
     case "signup_disabled":

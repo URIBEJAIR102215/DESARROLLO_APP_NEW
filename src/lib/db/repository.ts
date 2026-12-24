@@ -1,4 +1,5 @@
 import { getRol } from "@/lib/auth/session";
+import { aGuardar } from "@/lib/images/bytes";
 import { getDB, type GanaderiaDB } from "./dexie";
 import { esFinanciera } from "./types";
 import type {
@@ -181,8 +182,8 @@ export async function attachPhoto(input: AttachPhotoInput, db: GanaderiaDB = get
   const photo: LocalPhoto = {
     id: newId(),
     kind: input.kind,
-    blob: input.blob,
-    thumbnail: input.thumbnail ?? null,
+    blob: aGuardar(input.blob),
+    thumbnail: input.thumbnail ? aGuardar(input.thumbnail) : null,
     table: input.table,
     record_id: input.record_id,
     field: input.field,

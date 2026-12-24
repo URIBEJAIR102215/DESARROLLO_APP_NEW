@@ -11,6 +11,7 @@ import { NacimientoField, type Nacimiento } from "@/components/ficha/nacimiento-
 import { PhotoPicker } from "@/components/photo-picker";
 import { Button } from "@/components/ui/button";
 import { Choice, Field, inputClass } from "@/components/ui/field";
+import { textoError } from "@/lib/db/error-guardar";
 import { useRol } from "@/lib/auth/session";
 import { isPossibleMother, registerAnimal, STATUS_LABEL } from "@/lib/db/animals";
 import { getDB } from "@/lib/db/dexie";
@@ -113,7 +114,7 @@ function NuevoAnimal() {
       });
       router.replace(`/ganado/ficha?id=${a.id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo guardar.");
+      setError(textoError(e));
       setSaving(false);
     }
   }

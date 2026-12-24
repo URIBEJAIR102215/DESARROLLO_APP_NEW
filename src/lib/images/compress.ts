@@ -6,6 +6,7 @@
  */
 import type { Options } from "browser-image-compression";
 import type { PhotoKind } from "@/lib/db/types";
+import { prepararParaGuardar } from "./bytes";
 import { readPhotoTakenAt } from "./exif";
 
 export const COMPRESSION_PRESETS = {
@@ -42,5 +43,6 @@ export async function processPhoto(file: File | Blob, kind: PhotoKind): Promise<
   }
   const blob = await compress(file, COMPRESSION_PRESETS.general);
   const thumbnail = await compress(blob, COMPRESSION_PRESETS.thumbnail);
+  await prepararParaGuardar(blob, thumbnail);
   return { blob, thumbnail, takenAt, originalSize: file.size };
 }

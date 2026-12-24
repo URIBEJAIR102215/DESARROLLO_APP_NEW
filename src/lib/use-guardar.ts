@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { textoError } from "@/lib/db/error-guardar";
 
 /**
  * Para los botones de guardar: un doble toque no guarda dos veces (el ref frena
@@ -17,7 +18,7 @@ export function useGuardar(setError: (mensaje: string | null) => void) {
       try {
         await accion();
       } catch (e) {
-        setError(e instanceof Error && e.message ? e.message : "No se pudo guardar. Inténtalo otra vez.");
+        setError(textoError(e));
       } finally {
         enCurso.current = false;
         setGuardando(false);

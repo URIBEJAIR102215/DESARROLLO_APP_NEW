@@ -8,6 +8,7 @@ import Dexie from "dexie";
 import { GanaderiaDB, getDB } from "@/lib/db/dexie";
 import { enqueue, getPendingSummary } from "@/lib/db/repository";
 import { SYNCED_TABLES, type LocalPhoto, type SyncedTableName } from "@/lib/db/types";
+import { aGuardar } from "@/lib/images/bytes";
 import { signOut } from "@/lib/sync/auth";
 import { descargarTodo, masNueva, mismaClave } from "@/lib/sync/pull";
 import type { Solicitud } from "@/lib/sync/solicitud-hacienda";
@@ -84,7 +85,8 @@ export async function vincularLocales(cuenta: Cuenta, backend: SyncBackend): Pro
       // Las fotos, de una en una: son lo pesado
       for (const id of await origen.photos.toCollection().primaryKeys()) {
         const foto = await origen.photos.get(id);
-        if (foto && !(await destino.photos.get(id))) await destino.photos.put(foto);
+        if (foto && !(await destino.photos.get(id))) 
+          await destino.photos.put({ ...foto, blob: aGuardar(foto.blob), thumbnail: foto.thumbnail ? aGuardar(foto.thumbnail) : null });
       }
 
       const cola = await origen.sync_queue.toArray();
