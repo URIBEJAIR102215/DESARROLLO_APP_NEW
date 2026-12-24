@@ -260,6 +260,8 @@ export interface LocalPhoto {
   thumbnail_field?: string | null;
   remote_path?: string | null;
   thumbnail_remote_path?: string | null;
+  /** Ya subió y aquí quedó solo la miniatura (blob = miniatura). La grande se pide a la nube. */
+  liviana?: boolean;
   created_at: ISODateTime;
 }
 

@@ -11,6 +11,7 @@ import { activarCuenta, cerrarSesion, consultarEntrada, contarLocales, revisarPe
 import { nombreHacienda } from "@/lib/auth/hacienda";
 import { rolDevHabilitado, setRolDev, useCuenta, useRol, type Cuenta, type Rol } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/sync/supabase-client";
+import { CerrarOtras } from "./cerrar-otras";
 import { backend, LoginForm, registros, useAccion } from "./access-panel";
 import { CambiarNombreHacienda } from "./nombre-hacienda";
 
@@ -40,7 +41,7 @@ function Sesion({ cuenta }: { cuenta: Cuenta }) {
   const [salida, setSalida] = useState<Pendientes | null>(null);
   const locales = useLiveQuery(() => contarLocales(), [cuenta.user_id], 0);
   // La sesión venció: se entra otra vez con el mismo correo, sin perder nada
-  const vencida = online && lastResult?.state === "sin_sesion";
+  const vencida = cuenta.sesion_cerrada || (online && lastResult?.state === "sin_sesion");
 
   const salir = (perderPendientes: boolean) =>
     run(async () => {
@@ -64,14 +65,16 @@ function Sesion({ cuenta }: { cuenta: Cuenta }) {
         {ROL_LABEL[cuenta.rol]}
         {hacienda && <> de {hacienda}</>}
       </p>
-      {cuenta.rol === "dueno" && cuenta.activo && <CambiarNombreHacienda />}
+      {cuenta.rol === "dueno" && cuenta.activo && !vencida && <CambiarNombreHacienda />}
       {vencida && (
         <>
-          <p className="rounded-xl bg-sol-100 p-3 text-base">Tu sesión venció. Entra otra vez: lo que registraste sigue aquí.</p>
+          <p className="rounded-xl bg-sol-100 p-3 text-base">
+            Tu sesión se cerró. Entra otra vez con tu correo: lo que registraste sigue aquí.{!online && " Necesitas señal."}
+          </p>
           <LoginForm busy={busy} online={online} run={run} fijo={cuenta.email} onDone={renovar} />
         </>
       )}
-      {locales > 0 && cuenta.rol === "dueno" && cuenta.activo && (
+      {locales > 0 && !vencida && cuenta.rol === "dueno" && cuenta.activo && (
         <>
           <p className="rounded-xl bg-sol-100 p-3 text-base">
             En este teléfono hay {registros(locales)} de antes de entrar, sin respaldo. ¿Son de esta hacienda?
@@ -87,6 +90,18 @@ function Sesion({ cuenta }: { cuenta: Cuenta }) {
         </>
       )}
       {error}
+      {!vencida && cuenta.activo && (
+        <CerrarOtras>
+          <p className="text-base">
+            Tu cuenta se cierra en todos los teléfonos menos en este. En el perdido, la app se bloquea apenas tenga internet y para abrirla hace falta el
+            código que llega a tu correo.
+          </p>
+          <p className="text-base text-tenue">
+            Si ese teléfono nunca vuelve a tener internet, la app no se entera: ahí lo protege su clave de pantalla.
+            {cuenta.rol === "dueno" && " Si el teléfono es de un empleado, desactívalo en Empleados."}
+          </p>
+        </CerrarOtras>
+      )}
       <Button
         variant="secundario"
         Icon={LogOut}

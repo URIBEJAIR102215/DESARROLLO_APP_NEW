@@ -24,6 +24,8 @@ export const EMPLEADO: Cuenta = { ...DUENO, user_id: "00000000-0000-4000-8000-00
 export class Nube {
   tablas = new Map<string, Map<string, Fila>>();
   fotos = new Set<string>();
+  /** Sesiones cerradas desde otro teléfono */
+  cerradas = new Set<string>();
   accesos = new Map<string, Acceso | null>([[DUENO.user_id, DUENO], [EMPLEADO.user_id, EMPLEADO]]);
   registros = new Map<string, Registro>();
   llamadas: string[] = [];
@@ -53,7 +55,7 @@ export class Nube {
       if (tabla && DINERO.includes(tabla) && this.accesos.get(cuenta.user_id)?.rol !== "dueno") throw new Error(`permiso denegado: ${tabla}`);
     };
     return {
-      getUserId: async () => cuenta.user_id,
+      getUserId: async () => (this.cerradas.has(cuenta.user_id) ? null : cuenta.user_id),
       miAcceso: async () => (pedir("acceso"), this.accesos.get(cuenta.user_id) ?? null),
       miRegistro: async () => (pedir("registro"), this.registros.get(cuenta.user_id) ?? { superadmin: false, solicitud: null }),
       descargar: async (t, desde) => {
@@ -97,6 +99,13 @@ export class Nube {
       },
       remove: async (t, id) => (pedir(`borrar:${t}`, t), this.borrar(t, id)),
       uploadPhoto: async (ruta) => (pedir("foto"), void this.fotos.add(ruta)),
+      // Como fotos_sin_uso(), sin el margen de 30 días
+      fotosSinUso: async () => {
+        pedir("fotos-sin-uso");
+        const usadas = new Set([...this.tablas.values()].flatMap((t) => [...t.values()].flatMap((f) => Object.values(f))));
+        return [...this.fotos].filter((f) => !usadas.has(f)).slice(0, 100);
+      },
+      borrarFotos: async (rutas) => (pedir("borrar-fotos"), rutas.forEach((r) => this.fotos.delete(r))),
     };
   }
 }

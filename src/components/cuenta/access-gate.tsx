@@ -45,6 +45,8 @@ export function AccessGate({ children }: { children: React.ReactNode }) {
           </Button>
           <SessionPanel />
         </>
+      ) : acceso === "cerrada" ? (
+        <SessionPanel />
       ) : (
         <AccessPanel />
       )}

@@ -42,9 +42,13 @@ export async function juntar(backend: Lectora, item: SyncQueueItem, local: Fila)
 }
 
 const NOMBRES: Record<string, string> = {
-  name: "nombre", category: "categoría", sex: "sexo", birth_date: "fecha de nacimiento", nacimiento_aprox: "fecha de nacimiento",
+  name: "nombre", sex: "sexo", birth_date: "fecha de nacimiento", nacimiento_aprox: "fecha de nacimiento",
   mother_id: "madre", photo_url: "foto", thumbnail_url: "foto", foto_url: "foto", miniatura_url: "foto", notes: "notas", notas: "notas",
   weight_kg: "peso", recorded_at: "fecha", event_date: "fecha", expense_date: "fecha", fecha: "fecha", amount: "valor", litros: "litros",
+  status: "estado", status_date: "fecha de baja", motivo_baja: "motivo de la baja", origin: "origen", completed_at: "control hecho",
+  category: "categoría", categoria: "categoría", nombre: "nombre", activo: "activo", producto_id: "producto", next_category: "qué toca después",
+  bull_name_or_id: "toro o pajilla", metodo_servicio: "método", calf_id: "cría", animal_id: "animal", method: "método", batch_lot: "lote",
+  precio_litro: "precio por litro", precio_frasco: "precio del frasco", ml_frasco: "ml del frasco", vigente_desde: "vale desde",
   next_due_date: "próximo control", product_name: "producto", dosis_ml: "dosis", event_type: "tipo", estimated_birth_date: "fecha de parto",
 };
 export const nombresCampos = (campos: string[]) => [...new Set(campos.map((c) => NOMBRES[c] ?? "otros datos"))].join(", ");

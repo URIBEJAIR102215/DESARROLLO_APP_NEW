@@ -4,6 +4,7 @@ import { getDB, type GanaderiaDB } from "@/lib/db/dexie";
 import { enqueue, igual, isLocalPhotoRef, LOCAL_PHOTO_PREFIX, tomar } from "@/lib/db/repository";
 import type { LocalPhoto, SyncQueueItem } from "@/lib/db/types";
 import { juntar, nombresCampos, type Lectora } from "./juntar";
+import { limpiarFotos } from "./limpieza";
 import { borrarFinanzas, descargarTodo, type Marca } from "./pull";
 
 /**
@@ -23,6 +24,9 @@ export interface SyncBackend extends Lectora {
   upsert(table: string, row: Record<string, unknown>): Promise<void>;
   remove(table: string, id: string): Promise<void>;
   uploadPhoto(path: string, blob: Blob): Promise<void>;
+  /** Rutas de fotos de la hacienda que ningún registro usa (máximo 100). Solo le responde al dueño. */
+  fotosSinUso(): Promise<string[]>;
+  borrarFotos(rutas: string[]): Promise<void>;
 }
 
 export type SyncRunResult =
@@ -193,22 +197,31 @@ async function doSync(backend: SyncBackend | null, db: GanaderiaDB): Promise<Syn
   seguir();
   const userId = await backend.getUserId();
   seguir();
-  if (userId !== cuenta.user_id) return { state: "sin_sesion" };
+  if (userId !== cuenta.user_id) {
+    // La nube confirmó que la sesión ya no vale: la app se bloquea hasta entrar otra vez. No se borra nada.
+    if (!userId) guardarCuenta({ ...cuenta, sesion_cerrada: true });
+    return { state: "sin_sesion" };
+  }
 
   // Antes de mover un solo dato: ¿sigue activo y con qué rol?
   const acceso = await backend.miAcceso();
   seguir();
   if (!acceso?.activo || acceso.hacienda_id !== cuenta.hacienda_id) {
-    guardarCuenta({ ...cuenta, activo: false, suspendida: acceso?.suspendida ?? false });
+    guardarCuenta({ ...cuenta, sesion_cerrada: undefined, activo: false, suspendida: acceso?.suspendida ?? false });
     return { state: "sin_acceso" };
   }
   if (acceso.rol !== "dueno" && cuenta.rol === "dueno") await borrarFinanzas(db);
   seguir();
-  guardarCuenta({ ...cuenta, ...acceso, verificado_at: nowISO() });
+  guardarCuenta({ ...cuenta, ...acceso, sesion_cerrada: undefined, verificado_at: nowISO() });
 
   // Primero bajar: así no se vuelve a subir un animal que el dueño ya borró
   await descargarTodo(db, backend, acceso.rol, seguir);
-  return subirCola(db, backend, acceso.hacienda_id, seguir);
+  const r = await subirCola(db, backend, acceso.hacienda_id, seguir);
+  if (r.state === "ok") {
+    // Es solo orden: si falla, los datos ya se guardaron y se intenta en la próxima
+    await limpiarFotos(db, backend, acceso.rol, seguir).catch((e) => console.warn("Limpieza de fotos:", e));
+  }
+  return r;
 }
 
 /**

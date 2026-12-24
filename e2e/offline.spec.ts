@@ -67,6 +67,7 @@ test.describe("sin internet", () => {
       ["/leche", "Precio por litro"],
       ["/peso", "Antes de tomar las fotos"],
       ["/cuenta", "Qué falta subir"],
+      ["/historial", "solo lo ve el dueño"],
       ["/ganado/ficha?id=x", "no existe"],
     ]) {
       await page.goto(ruta);

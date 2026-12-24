@@ -84,6 +84,9 @@ en el teléfono** y abran sin internet.
 6. **Sin aretes:** nombre + foto obligatorios.
 6g. **Números y guardados:** lo que escribe la persona se lee con `parseDecimal` ("1.500" = mil quinientos; `miles: false` en dosis y
    precio del litro). Los botones de guardar usan `useGuardar` y lo que toca varias tablas va en una sola transacción de Dexie.
+6h. **Sesión, historial y limpieza:** `private.sesion_viva()` corta una sesión cerrada desde otro teléfono y la app se bloquea (`sesion_cerrada`) sin borrar
+   nada. `historial` lo escribe un trigger y solo lo lee el dueño. `limpieza.ts` corre una vez al día: si una tabla nueva guarda fotos, suma su
+   columna a `fotos_sin_uso()` en `schema.sql` o la nube las borraría.
 7. **Todo se escribe primero en Dexie** con `saveRecord()` / `attachPhoto()`; nunca directo a Supabase.
 
 ## 5. UX "Campo-First"

@@ -110,6 +110,17 @@ Necesita Supabase conectado y un correo con el permiso (`DEPLOY.md`, paso 1.6).
 3. En **Haciendas** suspende esa hacienda: al dueño y a sus empleados se les bloquea la app. Reactívala y todo sigue igual.
 4. En **Correos** salen los que nunca escribieron su código (1 día) o llevan 7 días sin hacienda. Se borran con un botón.
 
+## Cómo probar el teléfono perdido, el historial y las fotos
+
+Necesita Supabase conectado y dos teléfonos (o navegadores) con la misma cuenta de dueño.
+
+1. En uno abre **Respaldo > Perdí un teléfono > Cerrar en los demás**. El otro se bloquea al abrir la app con señal y pide el código del correo.
+   Lo que tenía sin subir sigue ahí.
+2. Cambia el nombre de un animal y abre **Historial de cambios** en su ficha (o en Respaldo): dice quién, cuándo, y cómo estaba antes.
+   Un empleado no lo ve.
+3. Elimina un animal con foto: en la siguiente limpieza (una vez al día, al sincronizar) su foto sale de Storage. Una foto cambiada por otra sale
+   a los 30 días. En el teléfono, a los 7 días de subida queda solo la miniatura y la grande se ve con señal.
+
 ## Comandos
 
 ```bash

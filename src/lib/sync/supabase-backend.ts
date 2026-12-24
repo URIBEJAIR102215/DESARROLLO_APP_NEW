@@ -36,7 +36,12 @@ export function createSupabaseBackend(supabase: SupabaseClient | null = getSupab
     async getUserId() {
       const { data, error } = await supabase.auth.getSession();
       if (!data.session) wrap(error?.name === "AuthRetryableFetchError" ? error : null); // sin señal no es "sin sesión"
-      return data.session?.user.id ?? null;
+      if (!data.session) return null;
+      // El teléfono guarda la sesión: se le pregunta a la nube si todavía vale (pudo cerrarse desde otro teléfono)
+      const { data: actual, error: e } = await supabase.auth.getUser();
+      if (e && (e.name === "AuthSessionMissingError" || e.code === "session_not_found" || e.code === "user_not_found")) return null;
+      wrap(e);
+      return actual.user?.id ?? null;
     },
     async miAcceso() {
       const { data, error } = await supabase.rpc("mi_acceso");
@@ -87,6 +92,15 @@ export function createSupabaseBackend(supabase: SupabaseClient | null = getSupab
       const { error } = await supabase.storage
         .from(PHOTO_BUCKET)
         .upload(path, blob, { upsert: true, contentType: blob.type || "image/jpeg" });
+      wrap(error);
+    },
+    async fotosSinUso() {
+      const { data, error } = await supabase.rpc("fotos_sin_uso");
+      wrap(error);
+      return (data ?? []) as string[];
+    },
+    async borrarFotos(rutas) {
+      const { error } = await supabase.storage.from(PHOTO_BUCKET).remove(rutas);
       wrap(error);
     },
   };
