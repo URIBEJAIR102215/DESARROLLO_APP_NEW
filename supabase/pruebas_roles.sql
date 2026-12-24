@@ -743,6 +743,50 @@ end;
 $$;
 reset role;
 
+-- ---- Cédula y contraseña ----------------------------------------------
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d4","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+begin
+  if (select count(*) from public.mis_datos_acceso() where cedula is null and not tiene_clave) <> 1 then raise exception 'FALLA: datos de acceso de más'; end if;
+  begin
+    perform public.guardar_cedula('1710034066');
+    raise exception 'FALLA: aceptó una cédula mal escrita';
+  exception when raise_exception then if sqlerrm like 'FALLA%' then raise; end if; end;
+  if public.guardar_cedula('171003406-5') <> 'ok' then raise exception 'FALLA: no guardó la cédula'; end if;
+  perform public.clave_creada();
+  if not exists (select 1 from public.mis_datos_acceso() where cedula = '1710034065' and tiene_clave) then raise exception 'FALLA: no se ve lo propio'; end if;
+  begin
+    perform public.correo_de_cedula('1710034065');
+    raise exception 'FALLA: la app puede sacar correos con una cédula';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform 1 from private.datos_acceso;
+    raise exception 'FALLA: se pueden leer cédulas';
+  exception when insufficient_privilege then null; end;
+end;
+$$;
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e5","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+begin
+  for i in 1..10 loop
+    if public.guardar_cedula('1710034065') <> 'en_uso' then raise exception 'FALLA: dos cuentas con la misma cédula'; end if;
+  end loop;
+  if public.guardar_cedula('1710034065') <> 'muchos' then raise exception 'FALLA: se pueden probar cédulas sin límite'; end if;
+  if exists (select 1 from public.mis_datos_acceso() where cedula is not null) then raise exception 'FALLA: ve la cédula de otro'; end if;
+end;
+$$;
+reset role;
+do $$
+begin
+  if public.correo_de_cedula('1710034065') is distinct from 'otro@prueba.test' then raise exception 'FALLA: el servidor no encuentra el correo'; end if;
+  if has_function_privilege('anon', 'public.guardar_cedula(text)', 'execute') or has_function_privilege('anon', 'public.correo_de_cedula(text)', 'execute')
+     or not has_function_privilege('service_role', 'public.correo_de_cedula(text)', 'execute') then raise exception 'FALLA: permisos de cédula'; end if;
+end;
+$$;
+
 -- ---- Sin sesión (anon) ------------------------------------------------
 set local role anon;
 do $$

@@ -50,7 +50,7 @@ tests/                       Pruebas con Vitest
 6. Registra una **Venta** de un animal: el conteo de Inicio baja. "Fue un error" lo devuelve a activo.
 7. **Inicio > Filtros:** urgencia y tres órdenes (nombre, más joven y mayor primero). **Buscar con una foto:** usa otra foto del mismo animal; debería salir primero.
 8. El indicador de arriba muestra cuántos registros faltan por subir. Para respaldar en la nube: tócalo, entra con tu correo
-   (código de 6 números) y se sube todo. En Supabase, en *Authentication > Email Templates > Magic Link*, agrega `{{ .Token }}`
+   (código al correo la primera vez; después, cédula o correo y contraseña) y se sube todo. En Supabase, en *Authentication > Email Templates > Magic Link*, agrega `{{ .Token }}`
    a la plantilla para que el correo traiga el código.
 
 ## Cómo probar la Fase 3
@@ -116,7 +116,7 @@ Necesita Supabase conectado y un correo con el permiso (`DEPLOY.md`, paso 1.6).
 
 Necesita Supabase conectado y dos teléfonos (o navegadores) con la misma cuenta de dueño.
 
-1. En uno abre **Respaldo > Perdí un teléfono > Cerrar en los demás**. El otro se bloquea al abrir la app con señal y pide el código del correo.
+1. En uno abre **Respaldo > Perdí un teléfono > Cerrar en los demás**. El otro se bloquea al abrir la app con señal y pide la contraseña.
    Lo que tenía sin subir sigue ahí.
 2. Cambia el nombre de un animal y abre **Historial de cambios** en su ficha (o en Respaldo): dice quién, cuándo, y cómo estaba antes.
    Un empleado no lo ve.

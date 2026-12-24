@@ -1,15 +1,28 @@
 "use client";
 
-import { ArrowLeft, HardHat, Link2, LogOut, Mail, Tractor } from "lucide-react";
+import { ArrowLeft, HardHat, KeyRound, Link2, LogIn, LogOut, Mail, Tractor, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useSync } from "@/components/sync-provider";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { activarCuenta, consultarEntrada, type Entrada } from "@/lib/auth/access";
+import { validarDatos } from "@/lib/auth/cedula";
 import { nombreHacienda } from "@/lib/auth/hacienda";
 import { getCuenta, guardarSuperadmin, type Rol } from "@/lib/auth/session";
-import { aceptarInvitacion, sendLoginCode, signOut, TURNSTILE_SITE_KEY, useSessionEmail, verifyLoginCode } from "@/lib/sync/auth";
+import {
+  aceptarInvitacion,
+  entrarConClave,
+  guardarDatosAcceso,
+  misDatosAcceso,
+  sendLoginCode,
+  signOut,
+  TURNSTILE_SITE_KEY,
+  useSessionEmail,
+  verifyLoginCode,
+  type DatosAcceso,
+} from "@/lib/sync/auth";
+import { getSupabase } from "@/lib/sync/supabase-client";
 import { createSupabaseBackend } from "@/lib/sync/supabase-backend";
 import { SolicitudHacienda } from "./solicitud-hacienda";
 import { Turnstile } from "./turnstile";
@@ -49,7 +62,8 @@ type Run = ReturnType<typeof useAccion>["run"];
 type Quien = Rol | "admin";
 
 /**
- * Entrar a una hacienda. Todos entran con su correo; el código de invitación se
+ * Entrar a una hacienda. Todos entran con cédula o correo y su contraseña. El código al
+ * correo es solo para la primera vez o si la olvidaron. El código de invitación se
  * pide solo si ese correo todavía no está en ninguna hacienda. Para ser dueño se
  * manda una solicitud que acepta el superadmin, y cada correo tiene un solo rol: lo pone la
  * nube, no el botón que se tocó.
@@ -61,12 +75,24 @@ export function AccessPanel() {
   const [quien, setQuien] = useState<Quien | null>(null);
   const [invitacion, setInvitacion] = useState("");
   const [entrada, setEntrada] = useState<Entrada | null>(null);
+  /** Cómo quiere entrar: con su contraseña, es nuevo, o pide un código para crear otra */
+  const [modo, setModo] = useState<"clave" | "nuevo" | "codigo">("clave");
+  /** Le falta crear (o quiere cambiar) su contraseña: lo que ya tiene guardado */
+  const [datos, setDatos] = useState<DatosAcceso | null>(null);
   /** Ya se le avisó que su correo tiene el otro rol, y siguió */
   const [avisado, setAvisado] = useState(false);
 
   /** Pregunta a la nube quién es, canjea el código si hace falta y entra si no hay nada que decidir. */
-  async function continuar(correo: string | null) {
+  async function continuar(correo: string | null, paso: { cambiarClave?: boolean; sinPreguntar?: boolean } = {}) {
     let e = await consultarEntrada(backend(), correo);
+    if (!paso.sinPreguntar && (e.estado === "listo" || e.estado === "sin_hacienda")) {
+      const d = await misDatosAcceso();
+      if (paso.cambiarClave || !d.tiene_clave) {
+        setEntrada(e);
+        return setDatos(d);
+      }
+    }
+    setDatos(null);
     if (e.estado === "sin_hacienda" && invitacion.trim()) {
       setEntrada(e); // si el código falla, aquí mismo puede corregirlo
       await aceptarInvitacion(invitacion);
@@ -91,14 +117,15 @@ export function AccessPanel() {
     return (
       <section className="flex flex-col gap-3 tarjeta p-4">
         {sinSenal}
-        {quien === null ? (
+        {quien === null && modo === "clave" ? (
           <>
-            <p className="text-base">Entra para guardar una copia en la nube y trabajar con tu hacienda.</p>
-            <Button Icon={Tractor} onClick={() => setQuien("dueno")}>
-              Soy el dueño
+            <ClaveForm busy={busy} online={online} run={run} onDone={(correo) => continuar(correo, { sinPreguntar: true })} />
+            {error}
+            <Button variant="secundario" Icon={KeyRound} disabled={busy} onClick={() => setModo("codigo")}>
+              Olvidé o no tengo contraseña
             </Button>
-            <Button variant="secundario" Icon={HardHat} onClick={() => setQuien("empleado")}>
-              Soy colaborador
+            <Button variant="suave" Icon={UserPlus} disabled={busy} onClick={() => setModo("nuevo")}>
+              Es mi primera vez
             </Button>
             <button
               type="button"
@@ -108,11 +135,34 @@ export function AccessPanel() {
               Entrar como administrador
             </button>
           </>
+        ) : quien === null && modo === "codigo" ? (
+          <>
+            <p className="text-base">Escribe tu correo. Te llega un código y con él creas tu contraseña. Tus datos no se borran.</p>
+            <LoginForm busy={busy} online={online} run={run} onDone={(correo) => continuar(correo, { cambiarClave: true })} />
+            {error}
+            <Button variant="suave" Icon={ArrowLeft} disabled={busy} onClick={() => setModo("clave")}>
+              Volver
+            </Button>
+          </>
+        ) : quien === null ? (
+          <>
+            <p className="text-base">¿Cómo vas a usar Mi Ganado?</p>
+            <Button Icon={Tractor} onClick={() => setQuien("dueno")}>
+              Soy el dueño
+            </Button>
+            <Button variant="secundario" Icon={HardHat} onClick={() => setQuien("empleado")}>
+              Soy colaborador
+            </Button>
+            <Button variant="suave" Icon={ArrowLeft} onClick={() => setModo("clave")}>
+              Volver
+            </Button>
+          </>
         ) : (
           <>
             <p className="text-base">
-              Escribe tu correo{quien === "admin" && " de administrador"}. Te llega un código de 6 números para entrar.
-              {quien === "empleado" && " Si es tu primera vez, después te pedimos el código que te dio el dueño."}
+              Escribe tu correo{quien === "admin" && " de administrador"}. Te llega un código para {quien === "admin" ? "entrar" : "comprobar que es tuyo"}.
+              {quien !== "admin" && " Después creas tu contraseña y ya no necesitas más códigos."}
+              {quien === "empleado" && " Al final te pedimos el código que te dio el dueño."}
             </p>
             <LoginForm busy={busy} online={online} run={run} onDone={continuar} />
             {error}
@@ -124,6 +174,23 @@ export function AccessPanel() {
       </section>
     );
   }
+
+  if (datos)
+    return (
+      <section className="flex flex-col gap-3 tarjeta p-4">
+        <DatosForm
+          email={sessionEmail}
+          cedula={datos.cedula}
+          busy={busy}
+          online={online}
+          run={run}
+          onDone={() => continuar(sessionEmail, { sinPreguntar: true })}
+          // Quien ya estaba en una hacienda no se queda afuera por esto
+          onDespues={entrada?.estado === "listo" ? () => continuar(sessionEmail, { sinPreguntar: true }) : undefined}
+        />
+        {error}
+      </section>
+    );
 
   const listo = entrada?.estado === "listo" ? entrada : null;
   const rol = listo?.cuenta.rol;
@@ -183,7 +250,7 @@ export function AccessPanel() {
               <Field
                 label="Código de invitación"
                 htmlFor="invitacion"
-                hint="Te lo da el dueño y se escribe una sola vez. Después entras solo con tu correo, en cualquier teléfono."
+                hint="Te lo da el dueño y se escribe una sola vez. Después entras con tu cédula o correo y tu contraseña, en cualquier teléfono."
               >
                 <input
                   id="invitacion"
@@ -232,6 +299,8 @@ export function AccessPanel() {
             setEntrada(null);
             setAvisado(false);
             setQuien(null);
+            setModo("clave");
+            setDatos(null);
             setInvitacion("");
           })
         }
@@ -271,7 +340,136 @@ export function AccessPanel() {
   );
 }
 
-/** Correo y código de 6 números. `fijo` = solo ese correo (para renovar la sesión). */
+/** Casilla anti-robots, solo si está configurada. Cada token sirve una vez: `usar` lo gasta y pide otra. */
+function useCasilla(online: boolean) {
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [n, setN] = useState(0);
+  return {
+    casilla: TURNSTILE_SITE_KEY && online && <Turnstile key={n} siteKey={TURNSTILE_SITE_KEY} onToken={setCaptcha} />,
+    lista: !TURNSTILE_SITE_KEY || !!captcha,
+    async usar(fn: (captcha: string | null) => Promise<void>) {
+      try {
+        await fn(captcha);
+      } finally {
+        setCaptcha(null);
+        setN((x) => x + 1);
+      }
+    },
+  };
+}
+
+/** Cédula o correo y contraseña. `fijo` = solo ese correo (para renovar la sesión). */
+export function ClaveForm({
+  busy,
+  online,
+  run,
+  onDone,
+  fijo,
+}: {
+  busy: boolean;
+  online: boolean;
+  run: Run;
+  onDone: (email: string | null) => Promise<void>;
+  fijo?: string | null;
+}) {
+  const [usuario, setUsuario] = useState(fijo ?? "");
+  const [clave, setClave] = useState("");
+  const { casilla, lista, usar } = useCasilla(online);
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run(async () => {
+          await usar((captcha) => entrarConClave(usuario, clave, captcha));
+          await onDone((await getSupabase()?.auth.getSession())?.data.session?.user.email ?? null);
+        });
+      }}
+    >
+      <Field label={fijo ? "Correo" : "Cédula o correo"} htmlFor="usuario">
+        <input
+          id="usuario"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          readOnly={!!fijo}
+          value={usuario}
+          onChange={(e) => setUsuario(e.target.value)}
+          className={inputClass}
+        />
+      </Field>
+      <Field label="Contraseña" htmlFor="clave">
+        <input id="clave" type="password" autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} className={inputClass} />
+      </Field>
+      {casilla}
+      <Button type="submit" Icon={LogIn} disabled={busy || !online || !lista || !usuario.trim() || !clave}>
+        {busy ? "Entrando…" : "Entrar"}
+      </Button>
+    </form>
+  );
+}
+
+/** Crear la contraseña y guardar la cédula, justo después de comprobar el correo. */
+export function DatosForm({
+  email,
+  cedula: inicial,
+  busy,
+  online,
+  run,
+  onDone,
+  onDespues,
+}: {
+  email: string | null;
+  cedula: string | null;
+  busy: boolean;
+  online: boolean;
+  run: Run;
+  onDone: () => Promise<void>;
+  onDespues?: () => Promise<void>;
+}) {
+  const [cedula, setCedula] = useState(inicial ?? "");
+  const [clave, setClave] = useState("");
+  const [repetida, setRepetida] = useState("");
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run(async () => {
+          await guardarDatosAcceso(validarDatos(cedula, clave, repetida), clave);
+          await onDone();
+        });
+      }}
+    >
+      <h2 className="text-xl font-bold">Crea tu contraseña</h2>
+      <p className="text-base">
+        Desde ahora entras con tu cédula o tu correo y esta contraseña. Si tienes la app abierta en otro teléfono, ahí te la va a pedir; lo que
+        registraste no se borra.
+      </p>
+      {/* Para que el teléfono ofrezca guardar la contraseña con este correo */}
+      <input type="email" autoComplete="username" value={email ?? ""} readOnly hidden />
+      <Field label="Cédula" htmlFor="cedula" hint="Solo se usa para entrar. No la ven el dueño, los colaboradores ni el administrador.">
+        <input id="cedula" inputMode="numeric" autoComplete="off" maxLength={13} value={cedula} onChange={(e) => setCedula(e.target.value)} className={inputClass} />
+      </Field>
+      <Field label="Contraseña nueva" htmlFor="clave-nueva" hint="Mínimo 8 letras o números.">
+        <input id="clave-nueva" type="password" autoComplete="new-password" value={clave} onChange={(e) => setClave(e.target.value)} className={inputClass} />
+      </Field>
+      <Field label="Repite la contraseña" htmlFor="clave-repetida">
+        <input id="clave-repetida" type="password" autoComplete="new-password" value={repetida} onChange={(e) => setRepetida(e.target.value)} className={inputClass} />
+      </Field>
+      <Button type="submit" Icon={KeyRound} disabled={busy || !online || !cedula.trim() || !clave || !repetida}>
+        {busy ? "Guardando…" : "Guardar y entrar"}
+      </Button>
+      {onDespues && (
+        <Button variant="suave" disabled={busy || !online} onClick={() => run(onDespues)}>
+          Dejarlo para después
+        </Button>
+      )}
+    </form>
+  );
+}
+
+/** Correo y código que llega al correo. `fijo` = solo ese correo (para renovar la sesión). */
 export function LoginForm({
   busy,
   online,
@@ -288,9 +486,7 @@ export function LoginForm({
   const [email, setEmail] = useState(fijo ?? "");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"correo" | "codigo">("correo");
-  // Verificación anti-robots, solo si está configurada (NEXT_PUBLIC_TURNSTILE_SITE_KEY)
-  const [captcha, setCaptcha] = useState<string | null>(null);
-  const [casilla, setCasilla] = useState(0);
+  const { casilla, lista, usar } = useCasilla(online);
 
   if (step === "correo") {
     return (
@@ -306,20 +502,14 @@ export function LoginForm({
             className={inputClass}
           />
         </Field>
-        {TURNSTILE_SITE_KEY && online && <Turnstile key={casilla} siteKey={TURNSTILE_SITE_KEY} onToken={setCaptcha} />}
+        {casilla}
         <Button
           Icon={Mail}
-          disabled={busy || !email.includes("@") || !online || (!!TURNSTILE_SITE_KEY && !captcha)}
+          disabled={busy || !email.includes("@") || !online || !lista}
           onClick={() =>
             run(async () => {
-              try {
-                await sendLoginCode(email, captcha);
-                setStep("codigo");
-              } finally {
-                // Cada token sirve una vez: si hay que pedir otro código, casilla nueva
-                setCaptcha(null);
-                setCasilla((n) => n + 1);
-              }
+              await usar((captcha) => sendLoginCode(email, captcha));
+              setStep("codigo");
             })
           }
         >

@@ -45,6 +45,9 @@ npm run e2e     # prueba completa sin internet (la 1.ª vez: npx playwright inst
 
      Si alguna plantilla deja el link, el usuario puede entrar por ahí y en iPhone eso abre Safari en vez de la app.
    - Authentication → URL Configuration → **Site URL**: pon el link de Vercel cuando lo tengas (sección 3).
+   Entrar con cédula necesita además la función `entrar-con-cedula` (`supabase/functions/`): publícala con ese nombre y con
+   *Verify JWT* apagado, después de correr `schema.sql` y antes de publicar la app.
+
 4. **Correo para usuarios reales (importante):** el servidor de correo que trae Supabase **solo envía a miembros del
    equipo del proyecto y máximo 2 correos por hora**. Sirve para probar tú, pero no para el ganadero.
    Antes de entregarla, configura un SMTP propio en Authentication → Emails → SMTP Settings (Resend, Brevo, etc.
@@ -131,7 +134,7 @@ por eso se usa un túnel. Hazlo con los pasos 1.1 a 1.5 ya listos.
    pregunta si los vinculas.
 6. **Invitar al empleado:** *Respaldo > Colaboradores > Invitar colaborador* → nombre → *Crear código*. Anota el código
    (un solo uso, vence en 7 días).
-7. **Empleado en el celular:** abre el link del túnel → *Soy colaborador* → el otro correo → su código de 6 números →
+7. **Empleado en el celular:** abre el link del túnel → *Soy colaborador* → el otro correo → su código → cédula y contraseña →
    el código de invitación (solo la primera vez). Debe ver
    el ganado del dueño y en *Respaldo* "Colaborador de La Esperanza".
 8. **Validar la sincronización** (en cada paso toca *Respaldo > Subir ahora* en el aparato que guardó):
