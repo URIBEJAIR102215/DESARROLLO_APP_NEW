@@ -6,6 +6,7 @@ describe("mensajes de error para el usuario", () => {
     expect(mensajeBase({ message: 'new row violates row-level security policy for table "expenses"', code: "42501" })).toMatch(/no dio permiso/);
     expect(mensajeBase({ message: "Solo el dueño puede invitar", code: "42501" })).toBe("Solo el dueño puede invitar");
     expect(mensajeBase({ message: "El código no es válido, ya se usó o venció", code: "P0001" })).toBe("El código no es válido, ya se usó o venció");
+    expect(mensajeBase({ message: "Este correo no puede ser dueño ni empleado", code: "P0001" })).toBe("Este correo no puede ser dueño ni colaborador");
     expect(mensajeBase({ message: "duplicate key value violates unique constraint", code: "23505" })).toMatch(/Ya existe/);
     expect(mensajeBase({ message: "TypeError: Failed to fetch" })).toMatch(/señal/);
     const raro = mensajeBase({ message: 'relation "x" does not exist', code: "42P01" });

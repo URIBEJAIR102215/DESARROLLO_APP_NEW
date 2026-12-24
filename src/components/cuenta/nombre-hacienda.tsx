@@ -26,7 +26,7 @@ function FormNombre({ inicial, onListo }: { inicial: string; onListo: () => void
         });
       }}
     >
-      <Field label="Nombre de la hacienda" htmlFor="nombre-hacienda" hint="Tus empleados también lo ven.">
+      <Field label="Nombre de la hacienda" htmlFor="nombre-hacienda" hint="Tus colaboradores también lo ven.">
         <input
           id="nombre-hacienda"
           value={nombre}

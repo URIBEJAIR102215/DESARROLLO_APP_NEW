@@ -162,7 +162,7 @@ function Responder({ s, onClose, onDone }: { s: SolicitudVista; onClose: () => v
         </>
       ) : (
         <>
-          <Field label="Nota para el empleado (opcional)" htmlFor="nrespuesta">
+          <Field label="Nota para el colaborador (opcional)" htmlFor="nrespuesta">
             <input id="nrespuesta" value={nota} onChange={(e) => setNota(e.target.value)} className={inputClass} />
           </Field>
           {sinSenal && <Aviso>Necesitas señal para responder.</Aviso>}
