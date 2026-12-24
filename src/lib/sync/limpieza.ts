@@ -6,6 +6,7 @@
 import type { Rol } from "@/lib/auth/session";
 import type { GanaderiaDB } from "@/lib/db/dexie";
 import { isLocalPhotoRef, photoIdFromRef } from "@/lib/db/repository";
+import { aGuardar } from "@/lib/images/bytes";
 import type { SyncBackend } from "./sync-engine";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -50,7 +51,7 @@ export async function aligerarFotos(db: GanaderiaDB, seguir: () => void = () => 
       );
       if (!enUso) await db.photos.delete(id); // se cambió por otra foto
       else if (foto.thumbnail && !foto.liviana && ahora - Date.parse(foto.created_at) > DIAS_COMPLETA * DIA_MS)
-        await db.photos.update(id, { blob: foto.thumbnail, liviana: true });
+        await db.photos.update(id, { blob: aGuardar(foto.thumbnail), liviana: true });
     });
   }
 }

@@ -1,3 +1,4 @@
+import { AvisoPrivado } from "./aviso-privado";
 import { BottomNav } from "./bottom-nav";
 import { ClientOnly } from "./client-only";
 import { SyncIndicator } from "./sync-indicator";
@@ -29,7 +30,10 @@ export function AppShell({
       </header>
       <main className="flex w-full flex-1 flex-col gap-5 px-4 pb-28 pt-4">
         {/* El contenido depende de la fecha de hoy y de los datos del teléfono: se dibuja allá */}
-        <ClientOnly fallback={<p className="text-base text-tenue">Cargando…</p>}>{children}</ClientOnly>
+        <ClientOnly fallback={<p className="text-base text-tenue">Cargando…</p>}>
+          <AvisoPrivado />
+          {children}
+        </ClientOnly>
       </main>
       <BottomNav />
     </div>

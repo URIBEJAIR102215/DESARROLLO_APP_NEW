@@ -5,6 +5,7 @@ import { Save } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
+import { textoError } from "@/lib/db/error-guardar";
 import { formatDateEC, todayISO } from "@/lib/dates/dates";
 import { guardarPrecioLeche, lastMilkPrice, paraCampo, usd, vigenteDesde } from "@/lib/db/milk";
 import { parseDecimal } from "@/lib/units/numero";
@@ -29,7 +30,7 @@ export function PrecioLeche() {
       setPrice(null);
       setDesde(today);
     } catch (e) {
-      setMsg({ ok: false, texto: e instanceof Error ? e.message : "No se pudo guardar." });
+      setMsg({ ok: false, texto: textoError(e) });
     } finally {
       setSaving(false);
     }

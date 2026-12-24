@@ -8,6 +8,7 @@ import { EstadoSolicitudView } from "@/components/solicitud";
 import { Button } from "@/components/ui/button";
 import { Choice, Field, inputClass } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
+import { textoError } from "@/lib/db/error-guardar";
 import { todayISO } from "@/lib/dates/dates";
 import { crearSolicitud, listarSolicitudes, MOTIVO_LABEL } from "@/lib/db/solicitudes";
 import { MOTIVOS_BAJA, type Animal, type MotivoBaja } from "@/lib/db/types";
@@ -41,7 +42,7 @@ export function BajaRequest({ animal }: { animal: Animal }) {
       await crearSolicitud({ animalId: animal.id, motivo, fecha: date, nota: notes, photo });
       setOpen(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo guardar.");
+      setError(textoError(e));
     } finally {
       setBusy(false);
     }
